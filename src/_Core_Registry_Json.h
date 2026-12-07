@@ -20,6 +20,11 @@ namespace CogRegistryJson
 	std::string FileStem(const std::string& id);
 
 	std::string NormalizeIcon(std::string raw);
+	/**
+	 * Active icon path from a plain path or JSON stop list (discrete hold until next stop).
+	 * axisValue uses the same units as stop pct (0–100 for percent/timer; unbounded for count).
+	 */
+	std::string SampleIconRamp(const std::string& icon, double axisValue);
 	std::string NormalizeHideAt(std::string raw);
 	// When varType is count/timer, threshold stays absolute; percent uses 0–1 ratio (or explicit %).
 	std::string NormalizeHideAt(std::string raw, std::string_view varType);
@@ -29,6 +34,16 @@ namespace CogRegistryJson
 	bool LooksLikePlainHexColor(std::string_view raw);
 	/** Hex, JSON stop array, or "" — empty if invalid/unset. Migrates legacy start/end when iconColor empty. */
 	std::string NormalizeColorRamp(std::string raw);
+	/**
+	 * Drop stops with pct > 100 — percent/timer (and bar) sampling must not blend toward
+	 * post-100 stops. Matches overlay `truncateColorRampAt100`. Plain hex / empty pass through.
+	 */
+	std::string TruncateColorRampAt100(const std::string& ramp);
+	/**
+	 * Sample a ramp (hex or JSON stops) at axisValue (same units as stop pct: 0–100 for
+	 * percent/timer maps; unbounded for count icon maps). Empty if ramp unset/invalid.
+	 */
+	std::string SampleColorRamp(const std::string& ramp, double axisValue);
 	std::string MigrateLegacyIconPair(std::string startColor, std::string endColor);
 	/** RegisterGear: legacyEnd hex + plain icon hex → two-stop ramp; else normalize iconColor alone. */
 	std::string NormalizeRegisterIconColor(std::string iconColor, std::string legacyEndColor);

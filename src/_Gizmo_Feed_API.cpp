@@ -4,6 +4,7 @@
 #include "_Gizmo_Feed_Log.h"
 #include "_Gizmo_Feed_Sources.h"
 #include "_Core_Registry.h"
+#include "_Core_Registry_Json.h"
 #include "_Core_Reserved.h"
 #include "_UI_CogUi.h"
 
@@ -39,45 +40,8 @@ namespace
 	std::int32_t g_nextReceipt = 1;
 	std::vector<std::int32_t> g_pendingOrder;
 
-	std::string EscapeJson(std::string_view raw)
-	{
-		std::string out;
-		out.reserve(raw.size() + 8);
-		for (char c : raw) {
-			switch (c) {
-			case '\\':
-				out += "\\\\";
-				break;
-			case '"':
-				out += "\\\"";
-			break;
-			case '\n':
-				out += "\\n";
-				break;
-			case '\r':
-				out += "\\r";
-				break;
-			case '\t':
-				out += "\\t";
-				break;
-			default:
-				out += c;
-				break;
-			}
-		}
-		return out;
-	}
-
-	std::string TrimCopy(std::string s)
-	{
-		while (!s.empty() && std::isspace(static_cast<unsigned char>(s.front()))) {
-			s.erase(s.begin());
-		}
-		while (!s.empty() && std::isspace(static_cast<unsigned char>(s.back()))) {
-			s.pop_back();
-		}
-		return s;
-	}
+	using CogRegistryJson::EscapeJson;
+	using CogRegistryJson::TrimCopy;
 
 	/** Empty / non-cog- / canonical builtin (incl. legacy cog-feed* aliases) allowed; other cog-* hard-reject. */
 	bool AllowNotifySource(std::string& source)
@@ -316,6 +280,18 @@ void CogFeed::ExpireReceipt(std::int32_t receipt)
 	std::erase(g_pendingOrder, receipt);
 }
 
+void CogFeed::ClearLiveState()
+{
+	std::lock_guard lock(g_mutex);
+	const auto n = g_lines.size();
+	g_lines.clear();
+	g_pendingOrder.clear();
+	// Keep g_nextReceipt monotonic so pre-load Papyrus receipt ints cannot collide with new lines.
+	if (n != 0) {
+		CogFeedLog::info("Feed: cleared {} live Notify line(s) for load session", n);
+	}
+}
+
 std::vector<std::string> CogFeed::DrainNotifyEventsJson()
 {
 	std::vector<std::string> out;
@@ -384,6 +360,24 @@ namespace
 		CogUi::RunOnMainThread([]() { CogFeed::FlushNotificationsToUi(); });
 	}
 
+	bool PapyrusSourceSettingBool(
+		RE::StaticFunctionTag*,
+		std::string sourceId,
+		std::string key,
+		bool defaultValue)
+	{
+		sourceId = TrimCopy(std::move(sourceId));
+		key = TrimCopy(std::move(key));
+		if (sourceId.empty() || key.empty()) {
+			return false;
+		}
+		auto& reg = CogRegistry::Get();
+		if (!reg.HasVisibleFeedShowingSource(sourceId)) {
+			return false;
+		}
+		return reg.FirstVisibleFeedSettingBool(sourceId, key, defaultValue);
+	}
+
 	void LegacyNotify(RE::StaticFunctionTag*, std::string message, std::string color, std::string icon)
 	{
 		// Migration Code for Transition from v1.01 or earlier to v1.1:
@@ -408,8 +402,10 @@ bool CogApiFeed::Bind(RE::BSScript::IVirtualMachine* vm)
 	}
 	vm->RegisterFunction("Notify", "COG_Feed_API", PapyrusNotify);
 	vm->RegisterFunction("Dismiss", "COG_Feed_API", PapyrusDismiss);
+	vm->RegisterFunction("SourceSettingBool", "COG_Feed_API", PapyrusSourceSettingBool);
 	vm->SetCallableFromTasklets("COG_Feed_API", "Notify", true);
 	vm->SetCallableFromTasklets("COG_Feed_API", "Dismiss", true);
+	vm->SetCallableFromTasklets("COG_Feed_API", "SourceSettingBool", true);
 
 	// Migration Code for Transition from v1.01 or earlier to v1.1:
 	vm->RegisterFunction("Notify", "COG_API", LegacyNotify);

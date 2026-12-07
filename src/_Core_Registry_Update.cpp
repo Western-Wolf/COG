@@ -283,19 +283,21 @@ void CogRegistry::UpdatePercent(std::int32_t receipt, float current, float maxim
 	if (auto* src = FindByReceipt(receipt); src && src->type == CogVarType::Percent) {
 		src->current = static_cast<double>(current);
 		src->maximum = (std::max)(0.0, static_cast<double>(maximum));
+		// Papyrus UpdatePercent has no capacity — treat available max as full bar (no limiter).
+		src->capacity = src->maximum;
 		if (src->maximum > 0.0) {
 			src->value = src->current / src->maximum * 100.0;
 		} else {
 			src->value = 0.0;
 		}
-			mod = src->sourceMod;
-			name = src->varName;
-			cur = static_cast<float>(src->current);
-			maxv = static_cast<float>(src->maximum);
-		}
+		mod = src->sourceMod;
+		name = src->varName;
+		cur = static_cast<float>(src->current);
+		maxv = static_cast<float>(src->maximum);
+	}
 	}
 	if (!mod.empty()) {
-		PushLivePercent(mod.c_str(), name.c_str(), cur, maxv);
+		PushLivePercent(mod.c_str(), name.c_str(), cur, maxv, maxv);
 	}
 }
 
@@ -777,12 +779,17 @@ void CogRegistry::RefreshLiveUnlocked()
 		const auto it = _index.find(KeyOf(mod, name));
 		return it == _index.end() ? nullptr : FindByReceipt(it->second);
 	};
-	auto setPercent = [](CogSource* src, float current, float maximum) {
+	auto setPercent = [](CogSource* src, float current, float maximum, float capacity = -1.0f) {
 		if (!src || src->type != CogVarType::Percent) {
 			return;
 		}
 		src->current = static_cast<double>(current);
 		src->maximum = static_cast<double>(maximum);
+		const float cap = capacity >= 0.0f ? capacity : maximum;
+		src->capacity = static_cast<double>((std::max)(cap, maximum));
+		if (src->capacity < src->current) {
+			src->capacity = src->current;
+		}
 		src->value = maximum > 0.0f ? src->current / src->maximum * 100.0 : 0.0;
 	};
 	auto setTimer = [](CogSource* src, float remainingSeconds) {
@@ -794,12 +801,14 @@ void CogRegistry::RefreshLiveUnlocked()
 		if (remaining <= 0.0) {
 			// Drop the peak so the next charge (e.g. a shorter shout) can fill to 100%.
 			src->maximum = 0.0;
+			src->capacity = 0.0;
 			src->value = 0.0;
 			return;
 		}
 		if (remaining > src->maximum) {
 			src->maximum = remaining;
 		}
+		src->capacity = src->maximum;
 		src->value = src->maximum > 0.0 ? src->current / src->maximum * 100.0 : 100.0;
 	};
 	auto setCount = [](CogSource* src, std::int32_t value) {
@@ -811,14 +820,15 @@ void CogRegistry::RefreshLiveUnlocked()
 
 	float current = 0.0f;
 	float maximum = 0.0f;
-	CogLive::PlayerActorPercent(RE::ActorValue::kHealth, current, maximum);
-	setPercent(sourceNamed("COG.Builtin", "Health"), current, maximum);
-	CogLive::PlayerActorPercent(RE::ActorValue::kStamina, current, maximum);
-	setPercent(sourceNamed("COG.Builtin", "Stamina"), current, maximum);
+	float capacity = 0.0f;
+	CogLive::PlayerActorPercent(RE::ActorValue::kHealth, current, maximum, capacity);
+	setPercent(sourceNamed("COG.Builtin", "Health"), current, maximum, capacity);
+	CogLive::PlayerActorPercent(RE::ActorValue::kStamina, current, maximum, capacity);
+	setPercent(sourceNamed("COG.Builtin", "Stamina"), current, maximum, capacity);
 	CogLive::ReadMountStamina(current, maximum);
 	setPercent(sourceNamed("COG.Builtin", "MountStamina"), current, maximum);
-	CogLive::PlayerActorPercent(RE::ActorValue::kMagicka, current, maximum);
-	setPercent(sourceNamed("COG.Builtin", "Magicka"), current, maximum);
+	CogLive::PlayerActorPercent(RE::ActorValue::kMagicka, current, maximum, capacity);
+	setPercent(sourceNamed("COG.Builtin", "Magicka"), current, maximum, capacity);
 	CogLive::PlayerActorPercent(RE::ActorValue::kInventoryWeight, current, maximum);
 	float carry = 0.0f;
 	float carryMax = 0.0f;
@@ -893,12 +903,18 @@ void CogRegistry::SyncHudDuplicates()
 
 
 
-void CogRegistry::PushLivePercent(const char* mod, const char* name, float current, float maximum)
+void CogRegistry::PushLivePercent(
+	const char* mod,
+	const char* name,
+	float current,
+	float maximum,
+	float capacity)
 {
 	if (!mod || !name || !CogUi::HasView()) {
 		return;
 	}
 	double value = 0.0;
+	float capOut = maximum;
 	{
 		std::lock_guard lock(_mutex);
 		const auto it = _index.find(KeyOf(mod, name));
@@ -908,10 +924,16 @@ void CogRegistry::PushLivePercent(const char* mod, const char* name, float curre
 		}
 		src->current = static_cast<double>(current);
 		src->maximum = static_cast<double>(maximum);
+		const float cap = capacity >= 0.0f ? capacity : maximum;
+		src->capacity = static_cast<double>((std::max)(cap, maximum));
+		if (src->capacity < src->current) {
+			src->capacity = src->current;
+		}
 		src->value = src->maximum > 0.0 ? src->current / src->maximum * 100.0 : 0.0;
 		value = src->value;
 		current = static_cast<float>(src->current);
 		maximum = static_cast<float>(src->maximum);
+		capOut = static_cast<float>(src->capacity);
 	}
 	// Keep registry values current, but do not Interop / touch Scaleform mid-reload.
 	if (IsLoading()) {
@@ -944,7 +966,8 @@ void CogRegistry::PushLivePercent(const char* mod, const char* name, float curre
 	if (!coalesceIntoPendingLivePatch) {
 		std::ostringstream o;
 		o << "{\"sourceMod\":\"" << EscapeJson(mod) << "\",\"varName\":\"" << EscapeJson(name)
-		  << "\",\"value\":" << value << ",\"current\":" << current << ",\"maximum\":" << maximum << "}";
+		  << "\",\"value\":" << value << ",\"current\":" << current << ",\"maximum\":" << maximum
+		  << ",\"capacity\":" << capOut << "}";
 		CogUi::Interop("applyLivePercent", o.str());
 	}
 

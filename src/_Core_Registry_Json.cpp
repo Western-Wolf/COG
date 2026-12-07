@@ -152,6 +152,65 @@ namespace CogRegistryJson
 		return NormalizeIconPathOnly(std::move(raw));
 	}
 
+	std::string SampleIconRamp(const std::string& icon, double axisValue)
+	{
+		const auto normalized = NormalizeIcon(icon);
+		if (normalized.empty()) {
+			return {};
+		}
+		if (normalized.front() != '[') {
+			return NormalizeIconPathOnly(normalized);
+		}
+		CogJson::Value root;
+		std::string err;
+		if (!CogJson::Parse(normalized, root, err) || !root.IsArray()) {
+			return {};
+		}
+		std::vector<std::pair<double, std::string>> stops;
+		stops.reserve(root.arrayValue.size());
+		for (const auto& item : root.arrayValue) {
+			std::string path;
+			double pct = 0;
+			if (item.IsString()) {
+				path = NormalizeIconPathOnly(item.stringValue);
+			} else if (item.IsObject()) {
+				if (const auto* p = item.Find("path"); p && p->IsString()) {
+					path = NormalizeIconPathOnly(p->stringValue);
+				} else if (const auto* ic = item.Find("icon"); ic && ic->IsString()) {
+					path = NormalizeIconPathOnly(ic->stringValue);
+				}
+				if (const auto* pctKey = item.Find("pct"); pctKey && pctKey->IsNumber()) {
+					pct = pctKey->numberValue;
+				} else if (const auto* percentKey = item.Find("percent"); percentKey && percentKey->IsNumber()) {
+					pct = percentKey->numberValue;
+				}
+			}
+			if (path.empty()) {
+				continue;
+			}
+			if (pct < 0) {
+				pct = 0;
+			}
+			stops.emplace_back(pct, std::move(path));
+		}
+		if (stops.empty()) {
+			return {};
+		}
+		std::sort(stops.begin(), stops.end(), [](const auto& a, const auto& b) {
+			return a.first < b.first;
+		});
+		const double pct = axisValue < 0 ? 0 : axisValue;
+		std::string best = stops.front().second;
+		for (const auto& s : stops) {
+			if (s.first <= pct + 1e-9) {
+				best = s.second;
+			} else {
+				break;
+			}
+		}
+		return best;
+	}
+
 
 	std::string NormalizeEndCapMode(std::string raw)
 	{
@@ -439,6 +498,142 @@ namespace CogRegistryJson
 			return FormatColorRamp(std::move(stops));
 		}
 		return OptionalHexColor(std::move(raw));
+	}
+
+	namespace
+	{
+		struct Rgb
+		{
+			int r = 0;
+			int g = 0;
+			int b = 0;
+		};
+
+		bool ParseRgb(const std::string& hex, Rgb& out)
+		{
+			const auto h = OptionalHexColor(hex);
+			if (h.size() == 4) {
+				auto dig = [](char c) -> int {
+					if (c >= '0' && c <= '9') {
+						return c - '0';
+					}
+					c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+					return 10 + (c - 'a');
+				};
+				const int r = dig(h[1]);
+				const int g = dig(h[2]);
+				const int b = dig(h[3]);
+				out = { r * 17, g * 17, b * 17 };
+				return true;
+			}
+			if (h.size() != 7) {
+				return false;
+			}
+			auto byte = [](char a, char b) -> int {
+				auto dig = [](char c) -> int {
+					if (c >= '0' && c <= '9') {
+						return c - '0';
+					}
+					c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+					return 10 + (c - 'a');
+				};
+				return dig(a) * 16 + dig(b);
+			};
+			out = { byte(h[1], h[2]), byte(h[3], h[4]), byte(h[5], h[6]) };
+			return true;
+		}
+
+		std::string MixHex(const std::string& a, const std::string& b, double t)
+		{
+			Rgb ca{}, cb{};
+			const bool ha = ParseRgb(a, ca);
+			const bool hb = ParseRgb(b, cb);
+			if (!ha && !hb) {
+				return {};
+			}
+			if (!ha) {
+				return OptionalHexColor(b);
+			}
+			if (!hb) {
+				return OptionalHexColor(a);
+			}
+			if (t < 0) {
+				t = 0;
+			} else if (t > 1) {
+				t = 1;
+			}
+			auto ch = [t](int x, int y) {
+				return static_cast<int>(std::lround(x + (y - x) * t));
+			};
+			char buf[8];
+			std::snprintf(
+				buf,
+				sizeof(buf),
+				"#%02x%02x%02x",
+				ch(ca.r, cb.r),
+				ch(ca.g, cb.g),
+				ch(ca.b, cb.b));
+			return buf;
+		}
+	}
+
+	std::string TruncateColorRampAt100(const std::string& ramp)
+	{
+		const auto normalized = NormalizeColorRamp(ramp);
+		if (normalized.empty()) {
+			return {};
+		}
+		if (normalized.front() != '[') {
+			return OptionalHexColor(normalized);
+		}
+		auto stops = ParseColorStopsJson(normalized);
+		stops.erase(
+			std::remove_if(
+				stops.begin(),
+				stops.end(),
+				[](const ColorStop& s) { return s.pct > 100.0 + 1e-9; }),
+			stops.end());
+		return FormatColorRamp(std::move(stops));
+	}
+
+	std::string SampleColorRamp(const std::string& ramp, double axisValue)
+	{
+		const auto normalized = NormalizeColorRamp(ramp);
+		if (normalized.empty()) {
+			return {};
+		}
+		if (normalized.front() != '[') {
+			return OptionalHexColor(normalized);
+		}
+		auto stops = ParseColorStopsJson(normalized);
+		if (stops.empty()) {
+			return {};
+		}
+		std::sort(stops.begin(), stops.end(), [](const ColorStop& a, const ColorStop& b) {
+			return a.pct < b.pct;
+		});
+		if (stops.size() == 1) {
+			return stops.front().color;
+		}
+		const double pct = axisValue < 0 ? 0 : axisValue;
+		if (pct <= stops.front().pct) {
+			return stops.front().color;
+		}
+		const auto& last = stops.back();
+		if (pct >= last.pct) {
+			return last.color;
+		}
+		for (std::size_t i = 0; i + 1 < stops.size(); ++i) {
+			const auto& a = stops[i];
+			const auto& b = stops[i + 1];
+			if (pct + 1e-9 >= a.pct && pct - 1e-9 <= b.pct) {
+				const double span = b.pct - a.pct;
+				const double t = span <= 1e-9 ? 0.0 : (pct - a.pct) / span;
+				auto mixed = MixHex(a.color, b.color, t);
+				return mixed.empty() ? a.color : mixed;
+			}
+		}
+		return last.color;
 	}
 
 
@@ -943,7 +1138,7 @@ namespace CogRegistryJson
 		if (typeId == "cog-feed") {
 			return "hud, menu";
 		}
-		if (typeId == "cog-suppressor") {
+		if (typeId == "cog-suppressor" || typeId == "cog-gate") {
 			return "";
 		}
 		return "hud";

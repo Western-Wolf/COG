@@ -77,6 +77,13 @@ const FEED_SOURCE_LEGACY_SHOW = {
 
 /** Mod / generic Notify lines keyed by canonical source id. */
 const feedSourceLineBuffers = new Map();
+/**
+ * Live timer meters for every Feed source (AE, Example, mods).
+ * key = receipt id; value.sourceId selects which section paints them.
+ */
+const feedTimerMeters = new Map();
+/** Dismissed timer meters finishing fade-out (same shape + removedAt). */
+const feedTimerMetersFading = new Map();
 
 /** Builtin catalog fallback when C++ catalog has not arrived yet (checkboxes still work). */
 const FEED_BUILTIN_SOURCE_FALLBACK = [
@@ -183,21 +190,9 @@ function feedRouteSourceId(raw) {
 	if (!canon) {
 		return FEED_SOURCE_NOTIFICATIONS;
 	}
-	const catalog = window.CogFeedSourceCatalog || [];
-	if (catalog.some((e) => e && e.id === canon)) {
-		return canon;
-	}
-	if (
-		canon === FEED_SOURCE_NOTIFICATIONS ||
-		canon === FEED_SOURCE_INVENTORY ||
-		canon === FEED_SOURCE_LOCATION ||
-		canon === FEED_SOURCE_SKILLS ||
-		canon === FEED_SOURCE_QUESTS ||
-		canon === FEED_SOURCE_EFFECTS
-	) {
-		return canon;
-	}
-	return FEED_SOURCE_NOTIFICATIONS;
+	// Keep mod / example source ids even when the catalog row has not arrived yet so Notify
+	// lines land in that source's buffer (same as C++ RouteSourceId). Empty → Notifications.
+	return canon;
 }
 
 function feedSourceBag(settings, sourceId) {
@@ -813,6 +808,7 @@ function defaultFeedGizmo(n) {
 		timerMaxSec: 180,
 		progressBarWidth: DEFAULT_FEED_PROGRESS_BAR_WIDTH,
 		numberFormat: DEFAULT_FEED_NUMBER_FORMAT,
+		fillType: "custom",
 		barColor: typeof defaultFillColor === "function" ? defaultFillColor() : "#c4a35a",
 		backdropColor: DEFAULT_FEED_BACKDROP_COLOR,
 		backdropOpacity: DEFAULT_FEED_BACKDROP_OPACITY,
@@ -971,6 +967,8 @@ function ensureFeedGizmo(gizmo) {
 	}
 	s.numberFormat = normalizeNumberFormat(s.numberFormat, DEFAULT_FEED_NUMBER_FORMAT);
 	s.progressBarWidth = feedProgressBarWidth(s);
+	// Missing fillType (pre-1.2) → custom so existing barColor keeps working.
+	s.fillType = normalizeFeedFillType(s.fillType);
 	s.barColor = optionalHex(s.barColor);
 	s.backdropColor = optionalHex(s.backdropColor);
 	s.backdropOpacity = quantizePct(
@@ -1096,10 +1094,6 @@ let questFeedSeq = 1;
 let levelProgressLive = null;
 /** When the meter last received an update — used to flash it without a skill toast. */
 let levelProgressPulseAt = 0;
-/** Timed active effects: live map + fading leftovers after expiry. */
-let activeEffectLive = new Map();
-let activeEffectFading = new Map();
-
 function formatEffectRemaining(seconds) {
 	const s = Math.max(0, Math.floor(Number(seconds) || 0));
 	const m = Math.floor(s / 60);
@@ -1127,6 +1121,43 @@ function feedProgressBarWidth(settings) {
 	const s = settings || {};
 	const raw = Number(s.progressBarWidth) || DEFAULT_FEED_PROGRESS_BAR_WIDTH;
 	return quantizePct(Math.max(5, Math.min(100, raw)));
+}
+
+function normalizeFeedFillType(raw) {
+	const t = String(raw || "")
+		.trim()
+		.toLowerCase();
+	if (t === "dark" || t === "light" || t === "custom") {
+		return t;
+	}
+	return "custom";
+}
+
+/**
+ * Progress-bar fill from Fill Type: custom → settings.barColor; dark/light → text × 50% black/white.
+ */
+function resolveFeedBarFill(settings, textColor) {
+	const type = normalizeFeedFillType(settings && settings.fillType);
+	const text = normalizeHexColor(
+		textColor || "",
+		typeof defaultFillColor === "function" ? defaultFillColor() : DEFAULT_GIZMO_GOLD
+	);
+	if (type === "dark") {
+		return (
+			(typeof mixHexColors === "function" ? mixHexColors(text, "#000000", 0.5) : "") || text
+		);
+	}
+	if (type === "light") {
+		return (
+			(typeof mixHexColors === "function" ? mixHexColors(text, "#ffffff", 0.5) : "") || text
+		);
+	}
+	return normalizeHexColor(
+		optionalHex(settings && settings.barColor) ||
+			(snapshot.general && snapshot.general.fillColor) ||
+			"",
+		typeof defaultFillColor === "function" ? defaultFillColor() : DEFAULT_GIZMO_GOLD
+	);
 }
 
 function effectPassesTimeWindow(effect, gizmo, opts) {
@@ -1170,22 +1201,99 @@ function feedExpireReceipt(id) {
 	}
 }
 
+/** Load session: drop all live Feed chrome (meters survive SKSE; Papyrus receipts reset). */
+window.clearFeedLiveState = () => {
+	feedTimerMeters.clear();
+	feedTimerMetersFading.clear();
+	feedSourceLineBuffers.clear();
+	notificationFeedLines = [];
+	inventoryFeedLines = [];
+	locationFeedLines = [];
+	skillFeedLines = [];
+	questFeedLines = [];
+	levelProgressLive = null;
+	levelProgressPulseAt = 0;
+	paintAllFeeds();
+};
+
+function upsertFeedTimerMeter(sourceId, fields) {
+	const key = String(fields.id);
+	const sid = String(sourceId || "").trim() || FEED_SOURCE_EFFECTS;
+	feedTimerMeters.set(key, {
+		id: key,
+		sourceId: sid,
+		name: fields.name || (sid === FEED_SOURCE_EFFECTS ? "Effect" : "Timer"),
+		duration: Number(fields.duration) || 0,
+		elapsed: Number(fields.elapsed) || 0,
+		remaining: Number(fields.remaining) || 0,
+		percent: Number(fields.percent) || 0,
+		icon: normalizeIconRelPath(fields.icon) || "",
+		color: fields.color || "",
+		transform: fields.transform === true,
+		seenAt: performance.now()
+	});
+	feedTimerMetersFading.delete(key);
+}
+
+function dismissFeedTimerMeter(id) {
+	const key = String(id);
+	const prev = feedTimerMeters.get(key);
+	if (!prev) {
+		if (feedTimerMetersFading.has(key)) {
+			return true;
+		}
+		return false;
+	}
+	feedTimerMeters.delete(key);
+	feedTimerMetersFading.set(key, { ...prev, removedAt: performance.now() });
+	return true;
+}
+
+function pruneFeedTimerMetersFading(now, fadeMs) {
+	const fade = Math.max(1, fadeMs);
+	for (const [fid, meter] of [...feedTimerMetersFading]) {
+		if (now - (meter.removedAt || now) >= fade) {
+			feedTimerMetersFading.delete(fid);
+			feedExpireReceipt(meter.id != null ? meter.id : fid);
+		}
+	}
+}
+
+function dismissGenericSourceToast(id) {
+	const key = id != null ? Number(id) : NaN;
+	if (!Number.isFinite(key)) {
+		return false;
+	}
+	let found = false;
+	for (const [sourceId, list] of feedSourceLineBuffers) {
+		const next = (list || []).filter((line) => Number(line.id) !== key);
+		if (next.length !== (list || []).length) {
+			found = true;
+			feedSourceLineBuffers.set(sourceId, next);
+		}
+	}
+	if (found) {
+		feedExpireReceipt(id);
+	}
+	return found;
+}
+
 function applyNotifyFeedEvent(incoming, noPaint) {
 	const op = String(incoming.op || "upsert").toLowerCase();
 	const id = incoming.id != null ? Number(incoming.id) : null;
 	const sourceRaw = String(incoming.source == null ? "" : incoming.source).trim();
 	const source = feedRouteSourceId(sourceRaw);
 	if (op === "dismiss") {
-		if (id != null && activeEffectLive.has(String(id))) {
-			const prev = activeEffectLive.get(String(id));
-			activeEffectLive.delete(String(id));
-			activeEffectFading.set(String(id), { ...prev, removedAt: performance.now() });
-			// Meter receipts expire after fade (collectFeedLines), not immediately.
+		if (id != null && dismissFeedTimerMeter(id)) {
+			// Meter receipts expire after fade (pruneFeedTimerMetersFading), not immediately.
 			return;
 		}
 		if (id != null && levelProgressLive && Number(levelProgressLive.id) === id) {
 			levelProgressLive = null;
 			levelProgressPulseAt = 0;
+		}
+		if (id != null && dismissGenericSourceToast(id)) {
+			return;
 		}
 		// Non-meter / level-progress: expire as soon as dismissed (no fade map).
 		feedExpireReceipt(id);
@@ -1203,19 +1311,17 @@ function applyNotifyFeedEvent(incoming, noPaint) {
 		const remaining = Number(incoming.current) || 0;
 		const percent =
 			duration > 0 ? Math.max(0, Math.min(100, (remaining / duration) * 100)) : 0;
-		const key = String(id);
-		activeEffectLive.set(key, {
-			id: key,
-			name: text || "Effect",
+		upsertFeedTimerMeter(source, {
+			id,
+			name: text,
 			duration,
 			elapsed: Math.max(0, duration - remaining),
 			remaining,
 			percent,
-			icon: normalizeIconRelPath(icon) || "",
-			transform: false,
-			seenAt: performance.now()
+			icon,
+			color,
+			transform: false
 		});
-		activeEffectFading.delete(key);
 		return;
 	}
 	if (hasMeter && (source === FEED_SOURCE_SKILLS || source.indexOf("skill") >= 0)) {
@@ -1305,10 +1411,21 @@ function enqueueGenericSourceFeedLine(sourceId, text, color, id, icon, opts) {
 		list = [];
 		feedSourceLineBuffers.set(sourceId, list);
 	}
-	list.push(entry);
+	// Upsert by receipt when reusing aiReceipt (count line / live toast).
+	const rid = entry.id != null ? Number(entry.id) : NaN;
+	if (Number.isFinite(rid)) {
+		const idx = list.findIndex((line) => Number(line.id) === rid);
+		if (idx >= 0) {
+			list[idx] = entry;
+		} else {
+			list.push(entry);
+		}
+	} else {
+		list.push(entry);
+	}
 	feedSourceLineBuffers.set(sourceId, pruneFeedLineRing(list, now));
-	if (!(opts && opts.noPaint) && typeof paintAllGizmos === "function") {
-		paintAllGizmos();
+	if (!opts || opts.paint !== false) {
+		paintAllFeeds();
 	}
 }
 
@@ -1676,8 +1793,8 @@ window.pushLocation = (jsonStr) => {
 function feedLineOpacity(line, gizmo, now) {
 	const fade = Math.max(1, feedFadeMs(gizmo.settings));
 	const hold = feedHoldMs(gizmo.settings);
-	if (line.kind === "effect") {
-		if (line.active) {
+	if (line.kind === "timer-meter") {
+		if (line.active !== false) {
 			return 1;
 		}
 		const age = now - (line.removedAt || now);
@@ -1836,70 +1953,85 @@ function feedVisibleLines(gizmo, now, preview) {
 	}
 
 
-	if (feedSourceEnabled(gizmo.settings, FEED_SOURCE_EFFECTS)) {
-		const effectFade = Math.max(1, fade);
-		const pushEffect = (effect, active) => {
-			const isDemo = effect && effect.demo === true;
-			// Editor demos ignore min/max window and transform suppress so the section
-			// stays visible while tuning filters with the menu open.
-			if (!isDemo) {
-				if (!effectPassesTimeWindow(effect, gizmo, { fading: !active })) {
+	pruneFeedTimerMetersFading(now, fade);
+
+	/** Shared timer-meter rows for one sourceId (AE filters apply only to cog-effects). */
+	function pushTimerMetersForSource(sourceId) {
+		const isEffects = sourceId === FEED_SOURCE_EFFECTS;
+		const pushMeter = (meter, active) => {
+			const isDemo = meter && meter.demo === true;
+			if (isEffects && !isDemo) {
+				if (!effectPassesTimeWindow(meter, gizmo, { fading: !active })) {
 					return;
 				}
-				if (feedSourceFieldBool(gizmo.settings, FEED_SOURCE_EFFECTS, 'suppressTransformEffects', true) !== false && effect.transform) {
+				if (
+					feedSourceFieldBool(gizmo.settings, FEED_SOURCE_EFFECTS, "suppressTransformEffects", true) !==
+						false &&
+					meter.transform
+				) {
 					return;
 				}
 			}
-			const remaining = Number(effect.remaining) || 0;
+			const remaining = Number(meter.remaining) || 0;
 			merged.push({
-				kind: "effect",
-				key: `e-${effect.id}`,
-				id: effect.id,
-				name: effect.name || "Effect",
-				duration: effect.duration,
-				elapsed: effect.elapsed,
+				kind: "timer-meter",
+				key: `tm-${sourceId}-${meter.id}`,
+				id: meter.id,
+				name: meter.name || (isEffects ? "Effect" : "Timer"),
+				duration: meter.duration,
+				elapsed: meter.elapsed,
 				remaining,
-				percent: Number(effect.percent) || 0,
-				icon: normalizeIconRelPath(effect.icon) || "",
-				transform: effect.transform === true,
+				percent: Number(meter.percent) || 0,
+				icon: normalizeIconRelPath(meter.icon) || "",
+				color: meter.color || "",
+				transform: meter.transform === true,
 				active,
 				demo: isDemo,
-				removedAt: active ? 0 : effect.removedAt,
-				addedAt: now - Math.max(0, remaining) * 1000
+				removedAt: active ? 0 : meter.removedAt,
+				addedAt: now - Math.max(0, remaining) * 1000,
+				sourceId
 			});
 		};
-		let liveSource = [...activeEffectLive.values()];
+		let liveSource = [...feedTimerMeters.values()].filter(
+			(m) => m && String(m.sourceId) === sourceId
+		);
 		let usingDemos = false;
-		if (editorOpen) {
-			// C++ may push short/transform effects that all fail the display filters.
-			// Treat "nothing displayable" like empty so editor demos stick (GOG-heavy saves).
+		if (isEffects && editorOpen) {
 			const displayable = liveSource.filter((e) => {
-				if (feedSourceFieldBool(gizmo.settings, FEED_SOURCE_EFFECTS, 'suppressTransformEffects', true) !== false && e.transform) {
+				if (
+					feedSourceFieldBool(gizmo.settings, FEED_SOURCE_EFFECTS, "suppressTransformEffects", true) !==
+						false &&
+					e.transform
+				) {
 					return false;
 				}
 				return effectPassesTimeWindow(e, gizmo);
 			});
 			if (!displayable.length) {
-				liveSource = ACTIVE_EFFECT_FEED_PREVIEW;
+				liveSource = ACTIVE_EFFECT_FEED_PREVIEW.map((sample) => ({
+					...sample,
+					sourceId: FEED_SOURCE_EFFECTS
+				}));
 				usingDemos = true;
 			} else {
 				liveSource = displayable;
 			}
 		}
-		for (const effect of liveSource) {
-			pushEffect(effect, true);
+		for (const meter of liveSource) {
+			pushMeter(meter, true);
 		}
-		// Do not mix fading leftovers with demos (ghost bars beside Fortify/Restore).
 		if (!usingDemos) {
-			for (const [fid, effect] of [...activeEffectFading]) {
-				if (now - effect.removedAt >= effectFade) {
-					activeEffectFading.delete(fid);
-					feedExpireReceipt(effect.id != null ? effect.id : fid);
+			for (const meter of feedTimerMetersFading.values()) {
+				if (!meter || String(meter.sourceId) !== sourceId) {
 					continue;
 				}
-				pushEffect(effect, false);
+				pushMeter(meter, false);
 			}
 		}
+	}
+
+	if (feedSourceEnabled(gizmo.settings, FEED_SOURCE_EFFECTS)) {
+		pushTimerMetersForSource(FEED_SOURCE_EFFECTS);
 	}
 
 	if (feedSourceEnabled(gizmo.settings, FEED_SOURCE_SKILLS)) {
@@ -1982,7 +2114,7 @@ function feedVisibleLines(gizmo, now, preview) {
 		}
 	}
 
-	// Mod / generic registered sources — Notifications-style toast chrome.
+	// Mod / generic registered sources — toast chrome + timer meters (not Active Effects).
 	{
 		const catalog =
 			typeof window.CogFeedSourceCatalogResolved === "function"
@@ -1996,26 +2128,68 @@ function feedVisibleLines(gizmo, now, preview) {
 			FEED_SOURCE_QUESTS,
 			FEED_SOURCE_EFFECTS
 		]);
-		const extras = catalog
-			.filter((e) => e && e.id && !builtins.has(e.id) && feedSourceEnabled(gizmo.settings, e.id))
-			.slice()
-			.sort((a, b) => String(a.displayName || a.id).localeCompare(String(b.displayName || b.id)));
-		for (const entry of extras) {
-			const list = feedSourceLineBuffers.get(entry.id) || [];
+		const catalogById = new Map();
+		for (const e of catalog) {
+			if (e && e.id) {
+				catalogById.set(e.id, e);
+			}
+		}
+		// Paint any enabled non-builtin source that has lines/meters — do not require catalog row
+		// (catalog coalesce can lag RegisterSource; settings.sources.* is the enable gate).
+		const extraIds = new Set();
+		for (const id of catalogById.keys()) {
+			if (!builtins.has(id) && feedSourceEnabled(gizmo.settings, id)) {
+				extraIds.add(id);
+			}
+		}
+		const settingsSources =
+			gizmo.settings && gizmo.settings.sources && typeof gizmo.settings.sources === "object"
+				? gizmo.settings.sources
+				: {};
+		for (const id of Object.keys(settingsSources)) {
+			if (!builtins.has(id) && feedSourceEnabled(gizmo.settings, id)) {
+				extraIds.add(id);
+			}
+		}
+		for (const id of feedSourceLineBuffers.keys()) {
+			if (!builtins.has(id) && feedSourceEnabled(gizmo.settings, id)) {
+				extraIds.add(id);
+			}
+		}
+		for (const meter of feedTimerMeters.values()) {
+			const sid = meter && meter.sourceId ? String(meter.sourceId) : "";
+			if (sid && !builtins.has(sid) && feedSourceEnabled(gizmo.settings, sid)) {
+				extraIds.add(sid);
+			}
+		}
+		for (const meter of feedTimerMetersFading.values()) {
+			const sid = meter && meter.sourceId ? String(meter.sourceId) : "";
+			if (sid && !builtins.has(sid) && feedSourceEnabled(gizmo.settings, sid)) {
+				extraIds.add(sid);
+			}
+		}
+		const extras = [...extraIds].sort((a, b) => {
+			const da = (catalogById.get(a) && catalogById.get(a).displayName) || a;
+			const db = (catalogById.get(b) && catalogById.get(b).displayName) || b;
+			return String(da).localeCompare(String(db));
+		});
+		for (const sourceId of extras) {
+			pushTimerMetersForSource(sourceId);
+			const list = feedSourceLineBuffers.get(sourceId) || [];
 			for (const line of list) {
 				if (now - line.addedAt >= life) {
 					continue;
 				}
 				merged.push({
 					kind: "notification",
-					key: `src-${entry.id}-${line.id}`,
+					key: `src-${sourceId}-${line.id}`,
 					id: line.id,
 					text: line.text,
 					color: line.color,
 					icon: line.icon || "",
 					demo: false,
 					addedAt: line.addedAt,
-					sourceId: entry.id
+					sourceId
 				});
 			}
 		}
@@ -2225,18 +2399,6 @@ function rebuildFeedMeterLineContent(row, gizmo, opts) {
 	row.appendChild(content);
 }
 
-function rebuildEffectLineContent(row, gizmo) {
-	const showIcons = feedSourceFieldBool(gizmo.settings, FEED_SOURCE_EFFECTS, "showEffectIcons", true);
-	const showText = feedSourceFieldBool(gizmo.settings, FEED_SOURCE_EFFECTS, "showEffectText", true);
-	const showTimer = feedSourceFieldBool(gizmo.settings, FEED_SOURCE_EFFECTS, "showEffectTimer", true);
-	rebuildFeedMeterLineContent(row, gizmo, {
-		showIcons,
-		showText,
-		enableMeter: showTimer,
-		layoutFlags: [showIcons ? "1" : "0", showText ? "1" : "0", showTimer ? "1" : "0"]
-	});
-}
-
 function rebuildLevelProgressLineContent(row, gizmo) {
 	const showIcons = feedSourceFieldBool(gizmo.settings, FEED_SOURCE_SKILLS, "showSkillIcons", true);
 	const numberFormat = normalizeNumberFormat(gizmo.settings.numberFormat, DEFAULT_FEED_NUMBER_FORMAT);
@@ -2415,14 +2577,6 @@ function paintGizmoFeed(el, gizmo) {
 	const progressBarWidth = feedProgressBarWidth(gizmo.settings);
 	const showProgressBar = numberFormatShowsBar(numberFormat);
 	const showProgressTotal = numberFormatShowsTotal(numberFormat);
-	const effectLayoutKey = [
-		showEffectIcons ? "1" : "0",
-		showEffectText ? "1" : "0",
-		showEffectTimer ? "1" : "0",
-		numberFormat,
-		String(progressBarWidth),
-		iconPlace
-	].join("|");
 	const progressLayoutKey = [
 		showSkillIcons ? "1" : "0",
 		"1",
@@ -2465,12 +2619,6 @@ function paintGizmoFeed(el, gizmo) {
 	const questObjectivePaint = normalizeHexColor(
 		feedSourceField(gizmo.settings, FEED_SOURCE_QUESTS, "questObjectiveColor", notifDefault),
 		DEFAULT_GIZMO_GOLD
-	);
-	const fillColor = normalizeHexColor(
-		optionalHex(gizmo.settings.barColor) ||
-			(snapshot.general && snapshot.general.fillColor) ||
-			"",
-		typeof defaultFillColor === "function" ? defaultFillColor() : DEFAULT_GIZMO_GOLD
 	);
 	const existing = new Map();
 	for (const child of [...stack.children]) {
@@ -2656,16 +2804,17 @@ function paintGizmoFeed(el, gizmo) {
 					});
 				}
 			}
+			const levelFill = resolveFeedBarFill(gizmo.settings, levelProgressPaint);
 			const bar = row.querySelector(".effect-line-bar");
 			if (bar) {
 				const fill = bar.querySelector(".gear-bar-fill");
 				const pct = Math.max(0, Math.min(100, Number(line.percent) || 0));
 				if (fill) {
 					fill.style.width = `${pct}%`;
-					fill.style.background = fillColor;
+					fill.style.background = levelFill;
 				}
 				bar.style.setProperty("--effect-bar-width", `${progressBarWidth}%`);
-				bar.style.setProperty("--cog-fill", fillColor);
+				bar.style.setProperty("--cog-fill", levelFill);
 				bar.style.setProperty("--cog-border", levelProgressPaint);
 			}
 			const timerEl = row.querySelector(".effect-line-timer");
@@ -2683,34 +2832,71 @@ function paintGizmoFeed(el, gizmo) {
 					gizmo.settings.textAlign
 				);
 			}
-		} else if (wantKind === "effect") {
-			if (!row || row.dataset.effectLayout !== effectLayoutKey) {
+		} else if (wantKind === "timer-meter") {
+			const meterSourceId = line.sourceId ? String(line.sourceId) : "";
+			const isEffectsMeter = meterSourceId === FEED_SOURCE_EFFECTS;
+			const showMeterIcons = isEffectsMeter ? showEffectIcons : true;
+			const showMeterText = isEffectsMeter ? showEffectText : true;
+			const enableMeterChrome = isEffectsMeter ? showEffectTimer : true;
+			const meterLayoutKey = [
+				showMeterIcons ? "1" : "0",
+				showMeterText ? "1" : "0",
+				enableMeterChrome ? "1" : "0",
+				normalizeNumberFormat(gizmo.settings.numberFormat, DEFAULT_FEED_NUMBER_FORMAT),
+				String(progressBarWidth),
+				iconPlace,
+				meterSourceId
+			].join("|");
+			const rebuildOpts = {
+				showIcons: showMeterIcons,
+				showText: showMeterText,
+				enableMeter: enableMeterChrome,
+				layoutFlags: [
+					showMeterIcons ? "1" : "0",
+					showMeterText ? "1" : "0",
+					enableMeterChrome ? "1" : "0"
+				]
+			};
+			if (!row || row.dataset.effectLayout !== meterLayoutKey) {
 				if (row) {
-					rebuildEffectLineContent(row, gizmo);
+					rebuildFeedMeterLineContent(row, gizmo, rebuildOpts);
+					row.dataset.effectLayout = meterLayoutKey;
 				} else {
 					row = document.createElement("div");
 					row.className = "notification-line effect-line";
 					row.dataset.lineId = key;
-					row.dataset.lineKind = "effect";
-					rebuildEffectLineContent(row, gizmo);
+					row.dataset.lineKind = "timer-meter";
+					rebuildFeedMeterLineContent(row, gizmo, rebuildOpts);
+					row.dataset.effectLayout = meterLayoutKey;
 					stack.appendChild(row);
 				}
 			}
-			const effectPaint = resolveFeedColorToken(gizmo, line.color) || effectsPaint;
+			const meterPaint =
+				resolveFeedColorToken(gizmo, line.color) ||
+				(isEffectsMeter
+					? effectsPaint
+					: meterSourceId
+						? resolveModSourceDefaultColor(gizmo, meterSourceId, notifDefault)
+						: notifDefault);
+			const meterFill = resolveFeedBarFill(gizmo.settings, meterPaint);
 			const nameEl = row.querySelector(".effect-line-name");
 			if (nameEl) {
-				nameEl.textContent = line.name || "Effect";
-				nameEl.style.color = effectPaint;
+				nameEl.textContent = line.name || (isEffectsMeter ? "Effect" : "Timer");
+				nameEl.style.color = meterPaint;
 			}
-			if (showEffectIcons) {
+			if (showMeterIcons) {
 				const iconHost = row.querySelector(".effect-line-icon");
 				if (iconHost) {
 					const iconRel =
-						normalizeIconRelPath(line.icon) || fallbackEffectIcon || DEFAULT_FEED_EFFECT_ICON;
-					const href = resolveDisplayIconHref(iconRel);
+						normalizeIconRelPath(line.icon) ||
+						(isEffectsMeter
+							? fallbackEffectIcon || DEFAULT_FEED_EFFECT_ICON
+							: normalizeIconRelPath(
+									feedSourceField(gizmo.settings, meterSourceId, "icon", "")
+								) || fallbackNotifIcon);
 					paintMaskedFace(iconHost, "notification-line-icon-face", {
-						color: effectPaint,
-						href
+						color: meterPaint,
+						href: resolveDisplayIconHref(iconRel)
 					});
 				}
 			}
@@ -2718,18 +2904,18 @@ function paintGizmoFeed(el, gizmo) {
 			if (fill) {
 				const pct = Math.max(0, Math.min(100, Number(line.percent) || 0));
 				fill.style.width = `${pct}%`;
-				fill.style.backgroundColor = fillColor;
+				fill.style.backgroundColor = meterFill;
 			}
 			const bar = row.querySelector(".effect-line-bar");
 			if (bar) {
-				bar.style.setProperty("--cog-fill", fillColor);
-				bar.style.setProperty("--cog-border", effectPaint);
+				bar.style.setProperty("--cog-fill", meterFill);
+				bar.style.setProperty("--cog-border", meterPaint);
 				bar.style.setProperty("--effect-bar-width", `${progressBarWidth}%`);
 			}
 			const timerEl = row.querySelector(".effect-line-timer");
 			if (timerEl) {
 				timerEl.textContent = formatFeedEffectValue(line, showProgressTotal);
-				timerEl.style.color = effectPaint;
+				timerEl.style.color = meterPaint;
 			}
 			const backdropEl = row.querySelector(".notification-line-backdrop");
 			if (backdropEl) {

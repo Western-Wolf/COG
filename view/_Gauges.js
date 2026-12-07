@@ -573,6 +573,7 @@ const GAUGE_SETTINGS_KEYS = new Set([
 	"showIcon",
 	"showLabel",
 	"showNumber",
+	"showLimiter",
 	"fillDirection",
 	"iconColorMode",
 	"labelColorMode",
@@ -610,6 +611,7 @@ function defaultGaugeSettings() {
 		showIcon: "none",
 		showLabel: "none",
 		showNumber: "none",
+		showLimiter: false,
 		fillDirection: "left",
 		iconColorMode: "border",
 		labelColorMode: "border",
@@ -971,6 +973,7 @@ function ensureGauge(gauge) {
 	delete bag.alwaysVisible;
 	delete gauge.alwaysVisible;
 	bag.barTrough = bag.barTrough === true;
+	bag.showLimiter = bag.showLimiter === true;
 	bag.numberFormat = normalizeNumberFormat(bag.numberFormat, "barPercent");
 	bag.pictureIcon =
 		(typeof normalizeIconAssetPath === "function"
@@ -1252,6 +1255,7 @@ function gaugeStyleSig(gauge) {
 		s.showIcon,
 		s.showLabel,
 		s.showNumber,
+		s.showLimiter === true,
 		s.fillDirection,
 		s.numberFormat,
 		s.fontSize,

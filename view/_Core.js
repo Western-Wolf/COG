@@ -2,7 +2,7 @@
 // Classic script; loads last after all section scripts.
 
 // var (not let): _UI_Translation.js and other classic scripts read window.snapshot.
-var snapshot = { version: "", sources: [], shoutMeter: null, general: { showDefaultGroup: true, editorKey: "F3", hideToggleKey: "", hideIncludesFlash: true, uiHidden: false, fillColor: "#c4a35a", borderColor: "#e8d2a0", iconColor: "#ffffff", gadgetFont: "Roboto", language: "en-CA", highlightMissingTranslations: false, updateStockTitlesOnTranslation: false }, groups: [], gears: [], gauges: [], gizmos: [], gizmoTypes: [], icons: [], importedIcons: [], fonts: [], suppressions: [], languages: ["en-CA"], translations: {}, gizmoTranslations: {} };
+var snapshot = { version: "", sources: [], shoutMeter: null, gate: null, general: { showDefaultGroup: true, editorKey: "F3", hideToggleKey: "", hideIncludesFlash: true, uiHidden: false, fillColor: "#c4a35a", borderColor: "#e8d2a0", iconColor: "#ffffff", gadgetFont: "Roboto", language: "en-CA", highlightMissingTranslations: false, updateStockTitlesOnTranslation: false }, groups: [], gears: [], gauges: [], gizmos: [], gizmoTypes: [], icons: [], importedIcons: [], fonts: [], suppressions: [], languages: ["en-CA"], translations: {}, gizmoTranslations: {} };
 let saveTimer = null;
 let activeTab = "general";
 let drag = null;
@@ -145,7 +145,10 @@ window.applyFeedSourceCatalog = (jsonStr) => {
 		}
 		// New catalog entries → add missing sources.<id> blocks only (not a full flat remap).
 		if (typeof ensureFeedSourceBlocksForAllGizmos === "function") {
-			ensureFeedSourceBlocksForAllGizmos();
+			const ensured = ensureFeedSourceBlocksForAllGizmos();
+			if (ensured && typeof scheduleFeedSettingsPersist === "function") {
+				scheduleFeedSettingsPersist();
+			}
 		}
 		try {
 			window.dispatchEvent(new CustomEvent("cog-feed-source-catalog"));
@@ -200,6 +203,9 @@ window.applySnapshot = (jsonStr) => {
 			}
 			if (incoming.shoutMeter != null) {
 				snapshot.shoutMeter = incoming.shoutMeter;
+			}
+			if (incoming.gate != null) {
+				snapshot.gate = incoming.gate;
 			}
 			if (incoming.gameTime != null) {
 				snapshot.gameTime = incoming.gameTime;
@@ -377,6 +383,25 @@ window.applyLivePatch = (jsonStr) => {
 		}
 		if (incoming.shoutMeter != null) {
 			snapshot.shoutMeter = incoming.shoutMeter;
+		}
+		if (incoming.gate != null) {
+			const prevGate = snapshot.gate;
+			snapshot.gate = incoming.gate;
+			let gateChanged = true;
+			try {
+				gateChanged = JSON.stringify(prevGate) !== JSON.stringify(incoming.gate);
+			} catch (_) {
+				gateChanged = true;
+			}
+			if (gateChanged && typeof window.CogMountGateSettings === "function") {
+				const host = document.querySelector(
+					'.gizmo-html-settings[data-gizmo-type="cog-gate"] [data-cog-mount="gate-settings"]'
+				);
+				const root = host && host.closest(".gizmo-html-settings");
+				if (host && root && root.dataset.gizmoId) {
+					window.CogMountGateSettings(host, root.dataset.gizmoId);
+				}
+			}
 		}
 		if (Array.isArray(incoming.gizmos) && Array.isArray(snapshot.gizmos)) {
 			const byId = new Map(incoming.gizmos.map((z) => [z.id, z]));

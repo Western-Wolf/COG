@@ -53,12 +53,16 @@ SendModEvent("COG_Example_Tick", IconFillPath, Remaining as Float)
 
 ## Feed
 
-| Notify | Demonstrates |
-|--------|----------------|
-| **Example Source** (`xmp-countdown`) | `COG_Feed_Ready` → `RegisterSource` + settings HTML (`textColor` / `icon`); `Notify(..., "xmp-countdown.textColor", "", "xmp-countdown")` — empty icon uses that source’s settings |
-| **Notifications** (empty `asSource`) | Same countdown zero; `Notify(..., "#C4A35A", icon, "")` lands in the builtin Notifications module |
+| Demo | When | Demonstrates |
+|------|------|----------------|
+| **Timer meter** | Countdown 10→1 | `Notify(..., afCurrent, afMax=10, asType="timer", aiReceipt)` upsert; `Dismiss` at 0 |
+| **Count line** | Countdown 10→1 | `Notify` with `afCurrent` only (number append, no bar); `Dismiss` at 0 |
+| **Registered toast** | Countdown hits 0 | `Notify(..., "xmp-countdown.textColor", "", "xmp-countdown")` — empty icon uses source settings |
+| **Unregistered toast** | Countdown hits 0 | Empty `asSource` → Notifications path/colour (`[Example Source] Unregistered source toast`) |
 
-Enable **Example Source** on a play-visible Feed for the registered toast; enable **Notifications** for the unregistered one.
+`COG_Feed_Ready` → `RegisterSource` + settings HTML (`textColor` / `icon` + four **Demos** checkboxes). Papyrus gates each demo with `SourceSettingBool("xmp-countdown", …)` (False when Example Source is not enabled on a play-visible Feed).
+
+Enable **Example Source** on a play-visible Feed for registered/timer/count demos; also enable **Notifications** if you want the unregistered toast.
 
 ## Gizmos
 
@@ -73,7 +77,7 @@ Both: colours + **Show Count** (digit beside icon) + opt-in Visibility (`cog-vis
 
 1. Core only — icons import; no gears/toasts/gizmos.
 2. Core + Gears — three gears animate with the matrix above; Count hides at 0.
-3. Core + Feed — two toasts when countdown hits 0: **Example Source** (enable that source; colour/icon in its settings) and a second line in **Notifications** (empty `asSource`).
+3. Core + Feed — enable **Example Source**: timer + count lines during countdown; at 0, registered toast (+ unregistered toast via Notifications path if that module is on). Toggle demos under Example Source settings.
 4. Core + Gizmos (no Gears) — only Example (Push Updated); Example (Gear Updated) absent.
 5. Core + Gears + Gizmos — both types; gear-backed follows count.
 

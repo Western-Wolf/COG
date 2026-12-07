@@ -722,9 +722,15 @@ function patchGaugeBarLive(el, gauge, src, gear) {
 	if (!fill) {
 		return;
 	}
-	const pct = src ? barPercent(src) : 0;
+	const showLimiter = gaugeSettings(gauge).showLimiter === true;
+	const pct = src
+		? showLimiter && typeof sourceFillPctOfCapacity === "function"
+			? sourceFillPctOfCapacity(src)
+			: barPercent(src)
+		: 0;
+	const fillColor = src ? sourceBarColor(src, gear, null) : themeFill();
 	fill.style.width = `${pct}%`;
-	fill.style.backgroundColor = src ? sourceBarColor(src, gear, null) : themeFill();
+	fill.style.backgroundColor = fillColor;
 	const dir = normalizeFillDirection(gaugeSettings(gauge).fillDirection);
 	if (dir === "right") {
 		fill.style.left = "auto";
@@ -741,6 +747,15 @@ function patchGaugeBarLive(el, gauge, src, gear) {
 	}
 	if (typeof sizeBarSheen === "function") {
 		sizeBarSheen(fill);
+	}
+	const clip = el.querySelector(".gauge-bar-clip");
+	if (clip && typeof paintBarLimiter === "function") {
+		paintBarLimiter(clip, {
+			show: showLimiter,
+			pct: src && typeof sourceLimiterPct === "function" ? sourceLimiterPct(src) : 0,
+			color: fillColor,
+			from: typeof limiterAnchorForFillDir === "function" ? limiterAnchorForFillDir(dir) : "right"
+		});
 	}
 	// Full paintGaugeBar is skipped on live ticks; still refresh icon path + tint.
 	const capH = Math.round(gauge.display.height);
@@ -848,9 +863,15 @@ function paintGaugeBar(el, gauge) {
 	}
 	trough.style.background = "#000";
 
-	const pct = src ? barPercent(src) : 0;
+	const showLimiter = gaugeSettings(gauge).showLimiter === true;
+	const pct = src
+		? showLimiter && typeof sourceFillPctOfCapacity === "function"
+			? sourceFillPctOfCapacity(src)
+			: barPercent(src)
+		: 0;
+	const fillColor = src ? sourceBarColor(src, gear, null) : themeFill();
 	fill.style.width = `${pct}%`;
-	fill.style.backgroundColor = src ? sourceBarColor(src, gear, null) : themeFill();
+	fill.style.backgroundColor = fillColor;
 	const dir = normalizeFillDirection(gaugeSettings(gauge).fillDirection);
 	if (dir === "right") {
 		fill.style.left = "auto";
@@ -866,6 +887,14 @@ function paintGaugeBar(el, gauge) {
 		fill.style.transform = "";
 	}
 	sizeBarSheen(fill);
+	if (clip && typeof paintBarLimiter === "function") {
+		paintBarLimiter(clip, {
+			show: showLimiter,
+			pct: src && typeof sourceLimiterPct === "function" ? sourceLimiterPct(src) : 0,
+			color: fillColor,
+			from: typeof limiterAnchorForFillDir === "function" ? limiterAnchorForFillDir(dir) : "right"
+		});
+	}
 
 	paintGaugeEndCaps(gauge, { capL, capR, capH, capW, capShift, borderColor });
 

@@ -1,5 +1,13 @@
 #pragma once
 
+// Prefer WinSock2 (Gate localhost server). windows.h otherwise pulls winsock.h first.
+#ifndef WIN32_LEAN_AND_MEAN
+#	define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef _WINSOCKAPI_
+#	define _WINSOCKAPI_
+#endif
+
 #pragma warning(push)
 #include <RE/Skyrim.h>
 #include <REL/Relocation.h>

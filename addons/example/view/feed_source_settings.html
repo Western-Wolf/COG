@@ -1,6 +1,24 @@
-<!-- Example Feed source settings — colour + icon for the registered countdown source.
+<!-- Example Feed source settings — colour + icon + demo toggles for the registered countdown source.
      Bound under settings.sources.<sourceId> via the Feed Sources accordion (data-feed-source). -->
 <div class="style-row">
 	<input type="color" data-gizmo-field="color" data-gizmo-value="textColor" data-gizmo-default="#E8D2A0" data-translation="cog-colour" data-translation-fallback="Colour">
 	<input type="text" data-gizmo-field="icon" data-gizmo-value="icon" data-gizmo-default="COG_Example/light-bulb-fill.png" data-translation="cog-icon" data-translation-fallback="Icon">
 </div>
+<hr class="editor-rule">
+<p class="lede section-heading">Demos</p>
+<label class="check-row compact">
+	<input type="checkbox" data-gizmo-value="demoRegisteredToast" data-gizmo-default="true">
+	<span>Registered toast (end of count)</span>
+</label>
+<label class="check-row compact">
+	<input type="checkbox" data-gizmo-value="demoNotificationsToast" data-gizmo-default="true">
+	<span>Unregistered toast (uses Notifications path/colour)</span>
+</label>
+<label class="check-row compact">
+	<input type="checkbox" data-gizmo-value="demoTimerMeter" data-gizmo-default="true">
+	<span>Timer meter (during countdown)</span>
+</label>
+<label class="check-row compact">
+	<input type="checkbox" data-gizmo-value="demoCountLine" data-gizmo-default="true">
+	<span>Count line (during countdown)</span>
+</label>

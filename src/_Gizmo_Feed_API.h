@@ -46,6 +46,12 @@ namespace CogFeed
 	 */
 	void ExpireReceipt(std::int32_t receipt);
 
+	/**
+	 * Drop all Notify lines / pending drains for a new load session (SKSE process reuse).
+	 * Pair with JS clearFeedLiveState — Papyrus receipt vars alone cannot dismiss orphans.
+	 */
+	void ClearLiveState();
+
 	/** Drain pending Notify upserts/dismissals into applyFeedEvents (with other drains). */
 	[[nodiscard]] std::vector<std::string> DrainNotifyEventsJson();
 

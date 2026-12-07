@@ -15,6 +15,7 @@ function defaultGroupSettings() {
 		showLabel: false,
 		showIcon: true,
 		showNumber: true,
+		showLimiter: false,
 		barTrough: true,
 		fillFromHidden: "",
 		numberFormat: "barPercent",
@@ -131,6 +132,7 @@ function ensureGroupSettings(group) {
 		"showLabel",
 		"showIcon",
 		"showNumber",
+		"showLimiter",
 		"barTrough",
 		"fillFromHidden",
 		"numberFormat",
@@ -243,9 +245,10 @@ function ensureGroupSettings(group) {
 		showLabel: bag.showLabel === true,
 		showIcon: bag.showIcon !== false,
 		showNumber: bag.showNumber !== false,
+		showLimiter: bag.showLimiter === true,
 		barTrough: bag.barTrough === true,
 		fillFromHidden: normalizeFillFromHidden(bag.fillFromHidden),
-		numberFormat: normalizeNumberFormat(bag),
+		numberFormat: normalizeNumberFormat(bag.numberFormat, "barPercent"),
 		useGroupColors: bag.useGroupColors === true,
 		iconColor: normalizeColorRampValue(bag.iconColor, bag.startColor, bag.endColor),
 		barColor: normalizeColorRampValue(bag.barColor, "", ""),
@@ -988,6 +991,7 @@ function renderGroups(body) {
 					<label class="check-row"><input type="checkbox" data-role="showLabel"> <span>Title</span></label>
 					<label class="check-row"><input type="checkbox" data-role="showIcon"> <span>Icon</span></label>
 					<label class="check-row"><input type="checkbox" data-role="showNumber"> <span>Show Number</span></label>
+					<label class="check-row"><input type="checkbox" data-role="showLimiter"> <span>Show Limiter</span></label>
 					<label class="check-row"><input type="checkbox" data-role="barTrough"> <span>Bar trough</span></label>
 					<label class="check-row" data-role="useGroupColorsRow"><input type="checkbox" data-role="useGroupColors"> <span>Use Group Theme</span></label>
 				</div>
@@ -1155,6 +1159,7 @@ function renderGroups(body) {
 		tagCheckSpan("showLabel", "cog-title", "Title");
 		tagCheckSpan("showIcon", "cog-icon", "Icon");
 		tagCheckSpan("showNumber", "cog-show-number", "Show Number");
+		tagCheckSpan("showLimiter", "cog-show-limiter", "Show Limiter");
 		tagCheckSpan("barTrough", "cog-bar-trough", "Bar trough");
 		tagCheckSpan("useGroupColors", "cog-use-group-colours", "Use Group Theme");
 		const gearsSummary = details.querySelector(".nested-acc > summary");
@@ -1279,6 +1284,7 @@ function renderGroups(body) {
 		const labelBox = details.querySelector('[data-role="showLabel"]');
 		const iconBox = details.querySelector('[data-role="showIcon"]');
 		const numberBox = details.querySelector('[data-role="showNumber"]');
+		const limiterBox = details.querySelector('[data-role="showLimiter"]');
 		const troughBox = details.querySelector('[data-role="barTrough"]');
 		const fadeSel = details.querySelector('[data-role="fillFromHidden"]');
 		const fadeRow = details.querySelector('[data-role="fillFromHiddenRow"]');
@@ -1290,6 +1296,9 @@ function renderGroups(body) {
 		labelBox.checked = style.showLabel;
 		iconBox.checked = style.showIcon;
 		numberBox.checked = style.showNumber;
+		if (limiterBox) {
+			limiterBox.checked = style.showLimiter === true;
+		}
 		troughBox.checked = style.barTrough;
 		fadeSel.value = style.fillFromHidden || "";
 		modeSel.value = style.numberFormat;
@@ -1337,9 +1346,10 @@ function renderGroups(body) {
 					showLabel: labelBox.checked,
 					showIcon: iconBox.checked,
 					showNumber: numberBox.checked,
+					showLimiter: !!(limiterBox && limiterBox.checked),
 					barTrough: troughBox.checked,
 					fillFromHidden: normalizeFillFromHidden(fadeSel.value),
-					numberFormat: normalizeNumberFormat({ numberFormat: modeSel.value }),
+					numberFormat: normalizeNumberFormat(modeSel.value, "barPercent"),
 					useGroupColors: useColorsBox.checked,
 					...(patch || {})
 				}
@@ -1348,6 +1358,9 @@ function renderGroups(body) {
 		labelBox.addEventListener("change", () => writeStyle());
 		iconBox.addEventListener("change", () => writeStyle());
 		numberBox.addEventListener("change", () => writeStyle());
+		if (limiterBox) {
+			limiterBox.addEventListener("change", () => writeStyle());
+		}
 		troughBox.addEventListener("change", () => writeStyle());
 		fadeSel.addEventListener("change", () => writeStyle());
 		modeSel.addEventListener("change", () => writeStyle());

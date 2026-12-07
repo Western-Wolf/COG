@@ -276,6 +276,69 @@ function arcFillClipD(metrics, pct, dir) {
 	return `M ${xos} ${yos} A ${ro} ${ro} 0 ${large} ${outerSweep} ${xoe} ${yoe} L ${xie} ${yie} A ${ri} ${ri} 0 ${large} ${innerSweep} ${xis} ${yis} Z`;
 }
 
+/** Flat dark limiter wedge(s) opposite the fill growth direction. */
+function paintGaugeArcLimiter(svg, gauge, src, arcCore, bandPath, fillColor, fillDir) {
+	if (!svg) {
+		return;
+	}
+	const show = gaugeSettings(gauge).showLimiter === true;
+	const pct =
+		show && src && typeof sourceLimiterPct === "function" ? sourceLimiterPct(src) : 0;
+	let limiter = svg.querySelector(".gauge-arc-limiter");
+	let clip = svg.querySelector(".gauge-arc-limiter-clip");
+	if (!(show && pct > 0.05)) {
+		if (limiter) {
+			limiter.remove();
+		}
+		if (clip) {
+			clip.remove();
+		}
+		return;
+	}
+	const defs =
+		svg.querySelector("defs") ||
+		svg.insertBefore(document.createElementNS("http://www.w3.org/2000/svg", "defs"), svg.firstChild);
+	if (!clip) {
+		clip = document.createElementNS("http://www.w3.org/2000/svg", "clipPath");
+		clip.classList.add("gauge-arc-limiter-clip");
+		clip.appendChild(document.createElementNS("http://www.w3.org/2000/svg", "path"));
+		defs.appendChild(clip);
+	}
+	if (!limiter) {
+		limiter = document.createElementNS("http://www.w3.org/2000/svg", "path");
+		limiter.classList.add("gauge-arc-limiter");
+		const fill = svg.querySelector(".gauge-arc-fill");
+		if (fill) {
+			svg.insertBefore(limiter, fill);
+		} else {
+			svg.appendChild(limiter);
+		}
+	}
+	const clipId = `gauge-arc-limiter-clip-${gauge.id}`;
+	clip.setAttribute("id", clipId);
+	clip.setAttribute("clipPathUnits", "userSpaceOnUse");
+	const clipPathEl =
+		clip.querySelector("path") ||
+		clip.appendChild(document.createElementNS("http://www.w3.org/2000/svg", "path"));
+	const dir = normalizeFillDirection(fillDir);
+	let clipD;
+	if (dir === "center") {
+		const half = pct / 2;
+		clipD = `${arcFillClipD(arcCore, half, "left")} ${arcFillClipD(arcCore, half, "right")}`;
+	} else if (dir === "right") {
+		clipD = arcFillClipD(arcCore, pct, "left");
+	} else {
+		clipD = arcFillClipD(arcCore, pct, "right");
+	}
+	clipPathEl.setAttribute("d", clipD);
+	limiter.setAttribute("d", bandPath || arcBandPathD(arcCore));
+	limiter.setAttribute("clip-path", `url(#${clipId})`);
+	const color =
+		typeof limiterFlatColor === "function" ? limiterFlatColor(fillColor) : fillColor || "#000";
+	limiter.style.fill = color;
+	limiter.style.opacity = "1";
+}
+
 /** Which arc overlays share one placement slot (config + content). */
 function gaugeArcOverlayStackIntent(gauge, src, gear, placement) {
 	if (!src) {
@@ -921,10 +984,16 @@ function patchGaugeArcLive(el, gauge, src, gear) {
 		return;
 	}
 	const arcCore = gaugeArcMetrics(gauge);
-	const pct = src ? barPercent(src) : 0;
+	const showLimiter = gaugeSettings(gauge).showLimiter === true;
+	const pct = src
+		? showLimiter && typeof sourceFillPctOfCapacity === "function"
+			? sourceFillPctOfCapacity(src)
+			: barPercent(src)
+		: 0;
 	const dir = normalizeFillDirection(gaugeSettings(gauge).fillDirection);
 	const fillClipD = arcFillClipD(arcCore, pct, dir);
-	fill.style.fill = src ? sourceBarColor(src, gear, null) : themeFill();
+	const fillColor = src ? sourceBarColor(src, gear, null) : themeFill();
+	fill.style.fill = fillColor;
 	if (clipPath) {
 		const clipPathEl =
 			clipPath.querySelector("path") ||
@@ -933,8 +1002,10 @@ function patchGaugeArcLive(el, gauge, src, gear) {
 	}
 	const svg = el.querySelector(".gauge-arc-body-svg");
 	const clipId = `gauge-arc-clip-${gauge.id}`;
+	const bandPath = fill.getAttribute("d") || arcBandPathD(arcCore);
 	const showSheen = pct > 0.0001 && !!src;
-	ensureGaugeArcFillSheen(svg, gauge, arcCore, fill.getAttribute("d") || arcBandPathD(arcCore), clipId, showSheen);
+	ensureGaugeArcFillSheen(svg, gauge, arcCore, bandPath, clipId, showSheen);
+	paintGaugeArcLimiter(svg, gauge, src, arcCore, bandPath, fillColor, dir);
 	// Full paintGaugeArc is skipped on live ticks; still refresh icon path + tint.
 	if (typeof paintGaugeGearIcon === "function") {
 		const { W, band, layoutH } = arcCore;
@@ -986,7 +1057,12 @@ function paintGaugeArc(el, gauge) {
 	ensureGaugeArcRotor(el);
 
 	const bandPath = arcBandPathD(arcCore);
-	const pct = src ? barPercent(src) : 0;
+	const showLimiter = gaugeSettings(gauge).showLimiter === true;
+	const pct = src
+		? showLimiter && typeof sourceFillPctOfCapacity === "function"
+			? sourceFillPctOfCapacity(src)
+			: barPercent(src)
+		: 0;
 	const dir = normalizeFillDirection(gaugeSettings(gauge).fillDirection);
 	const clipId = `gauge-arc-clip-${gauge.id}`;
 	const maskId = `gauge-arc-trough-mask-${gauge.id}`;
@@ -1012,7 +1088,8 @@ function paintGaugeArc(el, gauge) {
 	trough.style.fill = troughA <= 0 ? "none" : `rgba(0, 0, 0, ${troughA})`;
 	trough.style.opacity = "1";
 
-	fill.style.fill = src ? sourceBarColor(src, gear, null) : themeFill();
+	const fillColor = src ? sourceBarColor(src, gear, null) : themeFill();
+	fill.style.fill = fillColor;
 	fill.style.opacity = "1";
 	if (clipPath) {
 		clipPath.setAttribute("id", clipId);
@@ -1023,6 +1100,7 @@ function paintGaugeArc(el, gauge) {
 	}
 	const showSheen = pct > 0.0001 && !!src;
 	ensureGaugeArcFillSheen(svg, gauge, arcCore, bandPath, clipId, showSheen);
+	paintGaugeArcLimiter(svg, gauge, src, arcCore, bandPath, fillColor, dir);
 	let troughMask = svg.querySelector(".gauge-arc-trough-mask");
 	if (!troughMask) {
 		const defs = svg.querySelector("defs") || svg.insertBefore(document.createElementNS("http://www.w3.org/2000/svg", "defs"), svg.firstChild);

@@ -41,6 +41,9 @@ function normalizeGizmoType(value) {
 	if (t === "cog-suppressor" || t === "suppressor" || t === "suppress") {
 		return "cog-suppressor";
 	}
+	if (t === "cog-gate" || t === "gate") {
+		return "cog-gate";
+	}
 	if (!t || t === "cog-clock" || t === "clock") {
 		return "cog-clock";
 	}
@@ -204,6 +207,7 @@ const GIZMO_SETTINGS_KEYS = new Set([
 	"showEffectTimer",
 	"progressBarWidth",
 	"numberFormat",
+	"fillType",
 	"barColor",
 	"effectIcon",
 	"effectsColor",
@@ -244,7 +248,9 @@ const GIZMO_SETTINGS_KEYS = new Set([
 	"removeColor",
 	"stolenColor",
 	"alwaysHide",
-	"neverHide"
+	"neverHide",
+	"gearIds",
+	"suppressHud"
 ]);
 
 function normalizeGizmoVisibility(value) {
@@ -263,7 +269,7 @@ function defaultVisibilityForType(typeId) {
 	if (t === "cog-feed") {
 		return "hud, menu";
 	}
-	if (t === "cog-suppressor") {
+	if (t === "cog-suppressor" || t === "cog-gate") {
 		return "";
 	}
 	return "hud";
@@ -2316,6 +2322,9 @@ function syncHudGizmos(root, frontRoot, preview) {
 				} else if (gizmoType === "cog-suppressor") {
 					layoutHudGizmoSuppressor(el, gizmo);
 					paintGizmoSuppressor(el, gizmo);
+				} else if (gizmoType === "cog-gate") {
+					layoutHudGizmoGate(el, gizmo);
+					paintGizmoGate(el, gizmo);
 				} else {
 					layoutHudGizmoCustom(el, gizmo);
 					paintGizmoCustom(el, gizmo);
@@ -2635,7 +2644,8 @@ function renderGizmos(body) {
 				{ typeId: "cog-clock", displayName: "Clock", galleryIcon: "Actions/wait.svg", sourceMod: "COG" },
 				{ typeId: "cog-shout-meter", displayName: "Shout Meter", galleryIcon: "Actions/shout.svg", sourceMod: "COG" },
 				{ typeId: "cog-feed", displayName: "Feed", galleryIcon: "Scribe/list.svg", sourceMod: "COG" },
-				{ typeId: "cog-suppressor", displayName: "Suppressor", galleryIcon: "Actions/stop.svg", sourceMod: "COG" }
+				{ typeId: "cog-suppressor", displayName: "Suppressor", galleryIcon: "Actions/stop.svg", sourceMod: "COG" },
+				{ typeId: "cog-gate", displayName: "Gate", galleryIcon: "COG/gate.svg", sourceMod: "COG" }
 			];
 	const builtinTypes = [];
 	const modTypes = [];
@@ -2646,6 +2656,17 @@ function renderGizmos(body) {
 			modTypes.push(typeDef);
 		}
 	}
+	const galleryLabel = (typeDef) => {
+		const typeTitle = typeDef.displayName || typeDef.typeId || "Gizmo";
+		return typeof tName === "function" ? tName(typeTitle) : typeTitle;
+	};
+	const sortGalleryTypes = (list) => {
+		list.sort((a, b) =>
+			galleryLabel(a).localeCompare(galleryLabel(b), undefined, { sensitivity: "base" })
+		);
+	};
+	sortGalleryTypes(builtinTypes);
+	sortGalleryTypes(modTypes);
 
 	const appendGallerySection = (titleTag, titleFallback, typeList) => {
 		const section = document.createElement("div");
@@ -2670,9 +2691,7 @@ function renderGizmos(body) {
 			icon.alt = "";
 			bindIconImgFallback(icon);
 			const label = document.createElement("span");
-			const typeTitle = typeDef.displayName || typeDef.typeId || "Gizmo";
-			label.textContent =
-				typeof tName === "function" ? tName(typeTitle) : typeTitle;
+			label.textContent = galleryLabel(typeDef);
 			btn.appendChild(icon);
 			btn.appendChild(label);
 			btn.addEventListener("click", () => addGizmoFromType(typeDef));

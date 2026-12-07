@@ -1219,6 +1219,10 @@
     "en-CA": "Show Icon",
     "fr-CA": "Afficher l'icône"
   },
+  "cog-show-limiter": {
+    "en-CA": "Show Limiter",
+    "fr-CA": "Afficher le limiteur"
+  },
   "cog-show-number": {
     "en-CA": "Show Number",
     "fr-CA": "Afficher le nombre"
@@ -1650,6 +1654,14 @@
   "name:Suppressor {num}": {
     "en-CA": "Suppressor {num}",
     "fr-CA": "Suppresseur {num}"
+  },
+  "name:Gate": {
+    "en-CA": "Gate",
+    "fr-CA": "Porte"
+  },
+  "name:Gate {num}": {
+    "en-CA": "Gate {num}",
+    "fr-CA": "Porte {num}"
   },
   "name:Survival": {
     "en-CA": "Survival",

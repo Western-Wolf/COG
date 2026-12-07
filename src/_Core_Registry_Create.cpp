@@ -557,6 +557,7 @@ void CogRegistry::RegisterBuiltinGizmoTypesUnlocked()
 	upsert("cog-shout-meter", "Shout Meter", "Actions/shout.svg", 220.0f, 48.0f, "hud");
 	upsert("cog-feed", "Feed", "Scribe/list.svg", 400.0f, 400.0f, "hud, menu");
 	upsert("cog-suppressor", "Suppressor", "Actions/stop.svg", 100.0f, 100.0f, "");
+	upsert("cog-gate", "Gate", "COG/gate.svg", 100.0f, 100.0f, "");
 }
 
 

@@ -1,0 +1,62 @@
+{
+  "cog-gate-lede": {
+    "en-CA": "Editor marker only (always hidden in-game). Placing a Gate starts the localhost export server; gears listed here (unioned across all Gates) are broadcast to approved clients. Use Suppress HUD per Gate if you want soft-hide only from some playlists.",
+    "fr-CA": "Repère d'éditeur seulement (toujours masqué en jeu). Placer une Gate démarre le serveur d'export local; les engrenages listés ici (union de toutes les Gates) sont diffusés aux clients approuvés. Utilisez Masquer le HUD par Gate pour n'appliquer le soft-hide qu'à certaines listes."
+  },
+  "cog-gate-suppress-hud": {
+    "en-CA": "Suppress HUD",
+    "fr-CA": "Masquer le HUD"
+  },
+  "cog-gate-suppress-hud-hint": {
+    "en-CA": "When on, playlist gears with HUD Suppression On soft-hide their linked HUD while this Gate exists. Off = export only for this Gate. Multiple Gates: only instances with this on contribute suppressions.",
+    "fr-CA": "Activé : les engrenages de la liste avec Masquer le doublon masquent leur HUD lié tant que cette Gate existe. Désactivé : export seulement pour cette Gate. Plusieurs Gates : seules les instances activées contribuent aux suppressions."
+  },
+  "cog-gate-gears": {
+    "en-CA": "Gears",
+    "fr-CA": "Engrenages"
+  },
+  "cog-gate-gears-hint": {
+    "en-CA": "Gears on any Gate are unioned and broadcast to localhost clients. Order here is Gizmo Order on the page. With multiple Gates, the first Gate’s list wins, then unique gears from later Gates append. Same gear on multiple Gates is sent once.",
+    "fr-CA": "Les engrenages de toute Gate sont unifiés et diffusés aux clients locaux. L’ordre ici est l’ordre Gizmo sur la page. Avec plusieurs Gates, la liste de la première Gate a priorité, puis les engrenages uniques des Gates suivantes s’ajoutent. Le même engrenage sur plusieurs Gates n’est envoyé qu’une fois."
+  },
+  "cog-gate-pick-gear": {
+    "en-CA": "Add a gear…",
+    "fr-CA": "Ajouter un engrenage…"
+  },
+  "cog-gate-endpoint": {
+    "en-CA": "Local endpoint",
+    "fr-CA": "Point de terminaison local"
+  },
+  "cog-gate-endpoint-waiting": {
+    "en-CA": "Server starts when a Gate exists…",
+    "fr-CA": "Le serveur démarre dès qu'une Gate existe…"
+  },
+  "cog-gate-connections": {
+    "en-CA": "Connections",
+    "fr-CA": "Connexions"
+  },
+  "cog-gate-no-connections": {
+    "en-CA": "No clients connected.",
+    "fr-CA": "Aucun client connecté."
+  },
+  "cog-gate-stop": {
+    "en-CA": "Stop",
+    "fr-CA": "Arrêter"
+  },
+  "cog-gate-block": {
+    "en-CA": "Block",
+    "fr-CA": "Bloquer"
+  },
+  "cog-gate-blocked": {
+    "en-CA": "Blocked Connections",
+    "fr-CA": "Connexions bloquées"
+  },
+  "cog-gate-no-blocked": {
+    "en-CA": "No blocked clients.",
+    "fr-CA": "Aucun client bloqué."
+  },
+  "cog-gate-unblock": {
+    "en-CA": "Unblock",
+    "fr-CA": "Débloquer"
+  }
+}

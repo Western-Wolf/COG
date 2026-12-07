@@ -65,7 +65,7 @@ namespace CogRegistryJson
 	bool AppearanceEmpty(const CogGearAppearance& a)
 	{
 		return a.displayName.empty() && a.icon.empty() && a.iconColor.empty() && a.barColor.empty() &&
-		       a.hideAt.empty();
+		       a.hideAt.empty() && a.hudLinkedElement.empty() && !a.hudHideDuplicate;
 	}
 
 
@@ -188,6 +188,7 @@ namespace CogRegistryJson
 			g.settings.showLabel = ctx.GetBool(*settingsBag, "showLabel", false);
 			g.settings.showIcon = ctx.GetBool(*settingsBag, "showIcon", true);
 			g.settings.showNumber = ctx.GetBool(*settingsBag, "showNumber", true);
+			g.settings.showLimiter = ctx.GetBool(*settingsBag, "showLimiter", false);
 			g.settings.barTrough = ctx.GetBool(*settingsBag, "barTrough", true);
 			g.settings.fillFromHidden = NormalizeFillFromHidden(ctx.GetString(*settingsBag, "fillFromHidden"));
 			g.settings.numberFormat = NormalizeNumberFormat(*settingsBag, ctx);
@@ -212,8 +213,8 @@ namespace CogRegistryJson
 			WarnUnknownKeys(
 				ctx,
 				*settingsBag,
-				{ "displayName", "showLabel", "showIcon", "showNumber", "barTrough", "fillFromHidden",
-				  "numberFormat", "useGroupColors", "iconColor", "barColor", "borderColor",
+				{ "displayName", "showLabel", "showIcon", "showNumber", "showLimiter", "barTrough",
+				  "fillFromHidden", "numberFormat", "useGroupColors", "iconColor", "barColor", "borderColor",
 				  "gearSize", "spacing", "stack", "exemptFromGroupColors", "gearIds" },
 				{ "startColor", "endColor", "neutralIconMode" },
 				"group.settings");
@@ -489,6 +490,7 @@ namespace CogRegistryJson
 		w.KeyBool("showLabel", g.settings.showLabel);
 		w.KeyBool("showIcon", g.settings.showIcon);
 		w.KeyBool("showNumber", g.settings.showNumber);
+		w.KeyBool("showLimiter", g.settings.showLimiter);
 		w.KeyBool("barTrough", g.settings.barTrough);
 		w.KeyString("fillFromHidden", g.settings.fillFromHidden);
 		w.KeyString("numberFormat", g.settings.numberFormat);

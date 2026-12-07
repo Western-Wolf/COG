@@ -1552,6 +1552,17 @@ function fillGaugeEditor(panel, gauge) {
 			patchGauge(gid, { fillDirection: normalizeFillDirection(ev.target.value) });
 		});
 		rowC.appendChild(fillDir);
+
+		const limiter = document.createElement("label");
+		limiter.className = "pos-field compact mid";
+		limiter.innerHTML = `<span>Show Limiter</span><input type="checkbox" data-role="showLimiter">`;
+		tagFieldLabel(limiter, "cog-show-limiter", "Show Limiter");
+		const limiterBox = limiter.querySelector("input");
+		limiterBox.checked = gaugeSettings(gauge).showLimiter === true;
+		limiterBox.addEventListener("change", () => {
+			patchGauge(gid, { showLimiter: limiterBox.checked });
+		});
+		rowC.appendChild(limiter);
 		panel.appendChild(rowC);
 	}
 }

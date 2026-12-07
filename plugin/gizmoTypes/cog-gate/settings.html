@@ -1,0 +1,17 @@
+<!-- Builtin Gate settings. Playlist + shared connection UI via CogMountGateSettings. -->
+<p class="lede" data-translation="cog-gate-lede" data-translation-fallback="Editor marker only (always hidden in-game). Placing a Gate starts the localhost export server; gears listed here (unioned across all Gates) are broadcast to approved clients. Use Suppress HUD per Gate if you want soft-hide only from some playlists.">Editor marker only (always hidden in-game). Placing a Gate starts the localhost export server; gears listed here (unioned across all Gates) are broadcast to approved clients. Use Suppress HUD per Gate if you want soft-hide only from some playlists.</p>
+<hr class="editor-rule">
+<div data-cog-mount="gate-settings"></div>
+<script>
+(function () {
+	var root = document.currentScript;
+	while (root && !(root.classList && root.classList.contains("gizmo-html-settings"))) {
+		root = root.parentElement;
+	}
+	if (!root || typeof window.CogMountGateSettings !== "function") return;
+	var host = root.querySelector('[data-cog-mount="gate-settings"]');
+	if (host) {
+		window.CogMountGateSettings(host, root.dataset.gizmoId);
+	}
+})();
+</script>

@@ -56,7 +56,18 @@ function ensureGearAppearance(gear) {
 }
 
 function isEmptyAppearance(a) {
-	return !a || !(a.displayName || a.icon || a.iconColor || a.barColor || a.hideAt);
+	return (
+		!a ||
+		!(
+			a.displayName ||
+			a.icon ||
+			a.iconColor ||
+			a.barColor ||
+			a.hideAt ||
+			a.hudLinkedElement ||
+			a.hudHideDuplicate
+		)
+	);
 }
 
 function appearanceOf(gear, src) {
@@ -77,19 +88,20 @@ function appearanceOf(gear, src) {
 			hudHideDuplicate: !!s.hudHideDuplicate
 		};
 	}
-	const srcIcon = src
-		? normalizeColorRampValue(src.iconColor, src.startColor, src.endColor)
-		: "";
-	const srcBar = src ? normalizeColorRampValue(src.barColor, "", "") : "";
+	// Match C++ HudSuppress / Gate: empty settings → gear.defaults (Register appearance on disk).
+	const d = gear && gear.defaults;
 	return {
-		// Migration Code for Transition from v1.01 or earlier to v1.1: accept legacy live `display`.
-		displayName: (src && (src.displayName || src.display || src.varName)) || (gear && gear.varName) || "",
-		icon: (src && src.icon) || "",
-		iconColor: srcIcon,
-		barColor: srcBar,
-		hideAt: (src && src.hideAt) || "",
-		hudLinkedElement: (src && src.hudLinkedElement) || "",
-		hudHideDuplicate: !!(src && src.hudHideDuplicate)
+		displayName:
+			(d && d.displayName) ||
+			(src && (src.displayName || src.display || src.varName)) ||
+			(gear && gear.varName) ||
+			"",
+		icon: (d && d.icon) || "",
+		iconColor: (d && d.iconColor) || "",
+		barColor: (d && d.barColor) || "",
+		hideAt: (d && d.hideAt) || "",
+		hudLinkedElement: (d && d.hudLinkedElement) || "",
+		hudHideDuplicate: !!(d && d.hudHideDuplicate)
 	};
 }
 

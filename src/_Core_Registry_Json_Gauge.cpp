@@ -240,7 +240,8 @@ namespace CogRegistryJson
 				"endCapOverlap", "showIcon", "showLabel", "showNumber", "fillDirection", "iconColorMode",
 				"labelColorMode", "numberColorMode", "numberAsPercent", "fontSize", "frameShape",
 				"frameFillColor", "frameBorderColor", "frameBorderThickness", "insideSize", "displayMode",
-				"neverHide", "alwaysVisible", "barTrough", "numberFormat", "pictureIcon", "pictureDirection",
+				"neverHide", "alwaysVisible", "showLimiter", "barTrough", "numberFormat", "pictureIcon",
+				"pictureDirection",
 				"pictureRotation", "pictureEmpty", "pictureFull", "pictureFade"
 			};
 			bool anyFlatChrome = false;
@@ -385,6 +386,7 @@ namespace CogRegistryJson
 				s.neverHide = frameDefault;
 			}
 		}
+		s.showLimiter = settingBool("showLimiter", false);
 		s.barTrough = settingBool("barTrough", false);
 		{
 			auto raw = settingString("numberFormat");
@@ -414,8 +416,8 @@ namespace CogRegistryJson
 				  "endCap", "endCapOverlap", "showIcon", "showLabel", "showNumber", "fillDirection",
 				  "iconColorMode", "labelColorMode", "numberColorMode", "numberAsPercent", "fontSize",
 				  "frameShape", "frameFillColor", "frameBorderColor", "frameBorderThickness", "insideSize",
-				  "displayMode", "neverHide", "barTrough", "numberFormat", "pictureIcon", "pictureDirection",
-				  "pictureRotation", "pictureEmpty", "pictureFull", "pictureFade" },
+				  "displayMode", "neverHide", "showLimiter", "barTrough", "numberFormat", "pictureIcon",
+				  "pictureDirection", "pictureRotation", "pictureEmpty", "pictureFull", "pictureFade" },
 				{ "alwaysVisible" },
 				"gauge.settings");
 		}
@@ -427,8 +429,8 @@ namespace CogRegistryJson
 			  "borderThickness", "troughOpacity", "endCapMode", "endCap", "endCapOverlap", "showIcon",
 			  "showLabel", "showNumber", "fillDirection", "iconColorMode", "labelColorMode", "numberColorMode",
 			  "numberAsPercent", "fontSize", "frameShape", "frameFillColor", "frameBorderColor",
-			  "frameBorderThickness", "insideSize", "displayMode", "neverHide", "alwaysVisible", "barTrough",
-			  "numberFormat", "pictureIcon", "pictureDirection", "pictureRotation", "pictureEmpty",
+			  "frameBorderThickness", "insideSize", "displayMode", "neverHide", "alwaysVisible", "showLimiter",
+			  "barTrough", "numberFormat", "pictureIcon", "pictureDirection", "pictureRotation", "pictureEmpty",
 			  "pictureFull", "pictureFade", "x", "y", "rotation", "width", "height", "posAnchor" },
 			"gauge");
 		return g;
@@ -471,6 +473,7 @@ namespace CogRegistryJson
 		w.KeyNumber("insideSize", s.insideSize);
 		w.KeyString("displayMode", s.displayMode);
 		w.KeyBool("neverHide", s.neverHide);
+		w.KeyBool("showLimiter", s.showLimiter);
 		w.KeyBool("barTrough", s.barTrough);
 		w.KeyString("numberFormat", s.numberFormat);
 		w.KeyString("pictureIcon", s.pictureIcon);

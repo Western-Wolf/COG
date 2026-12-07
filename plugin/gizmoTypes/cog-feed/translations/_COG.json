@@ -39,13 +39,29 @@
     "en-CA": "Soft gradient behind each message. Setting opacity to 0 disables.",
     "fr-CA": "Dégradé doux derrière chaque message. Une opacité à 0 le désactive."
   },
-  "cog-feed-bar-colour": {
-    "en-CA": "Bar Colour",
-    "fr-CA": "Couleur de la barre"
-  },
   "cog-feed-bar-width": {
     "en-CA": "Bar Width",
     "fr-CA": "Largeur de la barre"
+  },
+  "cog-feed-fill-colour": {
+    "en-CA": "Fill Colour",
+    "fr-CA": "Couleur de remplissage"
+  },
+  "cog-feed-fill-type": {
+    "en-CA": "Fill Type",
+    "fr-CA": "Type de remplissage"
+  },
+  "cog-feed-fill-type-custom": {
+    "en-CA": "Custom",
+    "fr-CA": "Personnalisé"
+  },
+  "cog-feed-fill-type-dark": {
+    "en-CA": "Dark",
+    "fr-CA": "Foncé"
+  },
+  "cog-feed-fill-type-light": {
+    "en-CA": "Light",
+    "fr-CA": "Clair"
   },
   "cog-feed-current-location": {
     "en-CA": "Current Location",
@@ -152,8 +168,8 @@
     "fr-CA": "Barre de progression"
   },
   "cog-feed-progress-bar-hint": {
-    "en-CA": "Shared bar colour, width, number format, and timer window for Active Effects and Skills Level Progress.",
-    "fr-CA": "Couleur, largeur, format numérique et fenêtre de minuterie partagés pour les effets actifs et la progression de niveau des compétences."
+    "en-CA": "Shared fill, width, number format, and timer window for Active Effects and Skills Level Progress. Dark/Light blend the line’s text colour 50/50 with black or white.",
+    "fr-CA": "Remplissage, largeur, format numérique et fenêtre de minuterie partagés pour les effets actifs et la progression de niveau. Foncé/Clair mélange la couleur du texte à 50/50 avec le noir ou le blanc."
   },
   "cog-feed-section-hides": {
     "en-CA": "When enabled, this section hides {targets}.",

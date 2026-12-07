@@ -197,6 +197,20 @@
 	width: 0%;
 	transition: width 70ms linear;
 	filter: var(--cog-gear-shadow);
+	z-index: 1;
+}
+
+/* Flat impairment zone (no sheen) — opposite end from fill. */
+.gear-bar-limiter {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	right: 0;
+	height: 100%;
+	width: 0%;
+	z-index: 0;
+	pointer-events: none;
+	transition: width 70ms linear;
 }
 
 .gear-bar.has-trough .gear-bar-fill {

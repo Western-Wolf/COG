@@ -52,6 +52,9 @@ namespace CogRegistryJson
 		if (raw == "cog-suppressor" || raw == "suppressor" || raw == "suppress") {
 			return "cog-suppressor";
 		}
+		if (raw == "cog-gate" || raw == "gate") {
+			return "cog-gate";
+		}
 		if (raw.empty() || raw == "cog-clock" || raw == "clock") {
 			return "cog-clock";
 		}
@@ -93,6 +96,9 @@ namespace CogRegistryJson
 		}
 		if (lower == "cog-suppressor" || lower == "suppressor" || lower == "suppress") {
 			return "cog-suppressor";
+		}
+		if (lower == "cog-gate" || lower == "gate") {
+			return "cog-gate";
 		}
 		if (lower == "cog-clock" || lower == "clock") {
 			return "cog-clock";

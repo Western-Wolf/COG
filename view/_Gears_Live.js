@@ -63,6 +63,9 @@ function applyLivePercentToHud(incoming) {
 	if (incoming.maximum != null) {
 		src.maximum = Number(incoming.maximum);
 	}
+	if (incoming.capacity != null) {
+		src.capacity = Number(incoming.capacity);
+	}
 	if (drag) {
 		return;
 	}
@@ -90,8 +93,14 @@ function applyLivePercentToHud(incoming) {
 			}
 			const fill = el.querySelector(".gear-bar-fill");
 			if (fill) {
-				setBarFill(fill, barPercent(src));
-				fill.style.backgroundColor = sourceBarColor(src, gear, group);
+				const style = ensureGroupSettings(group || {});
+				paintBarFillAndLimiter(
+					fill,
+					src,
+					style.showLimiter === true,
+					sourceBarColor(src, gear, group),
+					"left"
+				);
 				const trough = el.querySelector(".gear-bar.has-trough .gear-bar-clip");
 				if (trough) {
 					trough.style.borderColor = sourceBorderColor(src, gear, group);
@@ -172,8 +181,14 @@ function applyLivePatchToHud() {
 			}
 			const fill = el.querySelector(".gear-bar-fill");
 			if (fill) {
-				setBarFill(fill, barPercent(src));
-				fill.style.backgroundColor = sourceBarColor(src, gear, group);
+				const style = ensureGroupSettings(group || {});
+				paintBarFillAndLimiter(
+					fill,
+					src,
+					style.showLimiter === true,
+					sourceBarColor(src, gear, group),
+					"left"
+				);
 				const trough = el.querySelector(".gear-bar.has-trough .gear-bar-clip");
 				if (trough) {
 					trough.style.borderColor = sourceBorderColor(src, gear, group);
@@ -392,6 +407,134 @@ function barPercent(src) {
 	return Math.max(0, Math.min(100, Number(src && src.value) || 0));
 }
 
+/** Full bar length for limiter layout (unimpaired). Falls back to maximum. */
+function sourceCapacity(src) {
+	const max = Math.max(0, Number(src && src.maximum) || 0);
+	const cap = Number(src && src.capacity);
+	if (Number.isFinite(cap) && cap > max) {
+		return cap;
+	}
+	return max;
+}
+
+/** Impaired region as % of capacity (Survival-style dark zone). */
+function sourceLimiterPct(src) {
+	const max = Math.max(0, Number(src && src.maximum) || 0);
+	const cap = sourceCapacity(src);
+	if (cap <= 0 || max >= cap) {
+		return 0;
+	}
+	return Math.max(0, Math.min(100, ((cap - max) / cap) * 100));
+}
+
+/** Fill width as % of capacity (so fill + limiter share one bar). */
+function sourceFillPctOfCapacity(src) {
+	const cur = Math.max(0, Number(src && src.current) || 0);
+	const cap = sourceCapacity(src);
+	if (cap <= 0) {
+		return barPercent(src);
+	}
+	return Math.max(0, Math.min(100, (cur / cap) * 100));
+}
+
+/** Flat dark blend of the live fill colour (same recipe as Feed fillType=dark). */
+function limiterFlatColor(fillColor) {
+	const fill = normalizeHexColor(
+		fillColor || "",
+		typeof defaultFillColor === "function" ? defaultFillColor() : "#c4a35a"
+	);
+	return (typeof mixHexColors === "function" ? mixHexColors(fill, "#000000", 0.5) : "") || fill;
+}
+
+/** Limiter sits opposite the fill growth direction ("both" ends for center fill). */
+function limiterAnchorForFillDir(dir) {
+	const d = typeof normalizeFillDirection === "function" ? normalizeFillDirection(dir) : String(dir || "");
+	if (d === "right") {
+		return "left";
+	}
+	if (d === "center") {
+		return "both";
+	}
+	return "right";
+}
+
+/**
+ * Ensure/update flat limiter sibling(s) inside a bar clip.
+ * @param {Element} clip
+ * @param {{ show: boolean, pct: number, color: string, from?: "left"|"right"|"both" }} opts
+ */
+function paintBarLimiter(clip, opts) {
+	if (!clip) {
+		return;
+	}
+	const cls = clip.classList.contains("gauge-bar-clip") ? "gauge-bar-limiter" : "gear-bar-limiter";
+	const existing = [...clip.querySelectorAll(`.${cls}`)];
+	const show = !!(opts && opts.show) && (Number(opts.pct) || 0) > 0.05;
+	if (!show) {
+		for (const node of existing) {
+			node.remove();
+		}
+		return;
+	}
+	const pct = Math.max(0, Math.min(100, Number(opts.pct) || 0));
+	const color = limiterFlatColor(opts.color);
+	const from = opts.from === "left" || opts.from === "both" ? opts.from : "right";
+	const place = (limiter, side, widthPct) => {
+		limiter.style.width = `${widthPct}%`;
+		limiter.style.backgroundColor = color;
+		if (side === "left") {
+			limiter.style.left = "0";
+			limiter.style.right = "auto";
+		} else {
+			limiter.style.left = "auto";
+			limiter.style.right = "0";
+		}
+	};
+	const ensureOne = (index) => {
+		let limiter = existing[index];
+		if (!limiter) {
+			limiter = document.createElement("span");
+			limiter.className = cls;
+			clip.appendChild(limiter);
+		}
+		return limiter;
+	};
+	if (from === "both") {
+		const half = pct / 2;
+		place(ensureOne(0), "left", half);
+		place(ensureOne(1), "right", half);
+		for (let i = 2; i < existing.length; i += 1) {
+			existing[i].remove();
+		}
+		return;
+	}
+	place(ensureOne(0), from, pct);
+	for (let i = 1; i < existing.length; i += 1) {
+		existing[i].remove();
+	}
+}
+
+/** Apply fill + opposite-end limiter for a gear/gauge bar clip. */
+function paintBarFillAndLimiter(fill, src, showLimiter, fillColor, fillDir) {
+	if (!fill) {
+		return;
+	}
+	const on = showLimiter === true;
+	const pct = on ? sourceFillPctOfCapacity(src) : barPercent(src);
+	setBarFill(fill, pct);
+	fill.style.backgroundColor = fillColor;
+	const clip = fill.parentElement;
+	if (!clip) {
+		return;
+	}
+	paintBarLimiter(clip, {
+		show: on,
+		pct: sourceLimiterPct(src),
+		color: fillColor,
+		from: limiterAnchorForFillDir(fillDir || "left")
+	});
+}
+
 function sizeBarSheen(fill) {
 	let sheen = fill.querySelector(".gear-bar-sheen");
 	if (!sheen) {
@@ -486,7 +629,8 @@ function buildGearEl(groupId, gear, src, style, stack, preview, group) {
 			const sheen = document.createElement("span");
 			sheen.className = "gear-bar-sheen";
 			fill.appendChild(sheen);
-			fill.style.backgroundColor = sourceBarColor(src, gear, group);
+			const fillColor = sourceBarColor(src, gear, group);
+			fill.style.backgroundColor = fillColor;
 			clip.appendChild(fill);
 			bar.appendChild(clip);
 			if (showValue) {
@@ -515,11 +659,17 @@ function buildGearEl(groupId, gear, src, style, stack, preview, group) {
 		if (showBar) {
 			const fill = copy.querySelector(".gear-bar-fill");
 			if (fill) {
-				setBarFill(fill, barPercent(src));
+				paintBarFillAndLimiter(
+					fill,
+					src,
+					style.showLimiter === true,
+					sourceBarColor(src, gear, group),
+					"left"
+				);
 			}
 		}
 	}
-	el.dataset.styleSig = `${style.showIcon}|${style.showLabel}|${style.showNumber}|${style.numberFormat}|${style.barTrough}|${style.fillFromHidden || ""}|${stack}|${sourceIconPath(src, gear)}|${iconPaintSig(src, gear, group)}|${gearTitleSig(src, gear)}`;
+	el.dataset.styleSig = `${style.showIcon}|${style.showLabel}|${style.showNumber}|${style.showLimiter === true}|${style.numberFormat}|${style.barTrough}|${style.fillFromHidden || ""}|${stack}|${sourceIconPath(src, gear)}|${iconPaintSig(src, gear, group)}|${gearTitleSig(src, gear)}`;
 	return el;
 }
 
@@ -612,7 +762,7 @@ function renderGears() {
 			const fillMode = groupUsesIconFill(group, item.src, item.gear);
 			const fadingIn =
 				!preview && !fadingOut && !fadeMode && !fillMode && now - (hudShownAt.get(item.key) || now) < HUD_FADE_MS;
-			const styleSig = `${style.showIcon}|${style.showLabel}|${style.showNumber}|${style.numberFormat}|${style.barTrough}|${style.fillFromHidden || ""}|${stack}|${sourceIconPath(item.src, item.gear)}|${iconPaintSig(item.src, item.gear, group)}|${gearTitleSig(item.src, item.gear)}`;
+			const styleSig = `${style.showIcon}|${style.showLabel}|${style.showNumber}|${style.showLimiter === true}|${style.numberFormat}|${style.barTrough}|${style.fillFromHidden || ""}|${stack}|${sourceIconPath(item.src, item.gear)}|${iconPaintSig(item.src, item.gear, group)}|${gearTitleSig(item.src, item.gear)}`;
 			let el = slots.querySelector(`[data-gear-key="${cssAttr(item.key)}"]`);
 			if (!el || el.dataset.styleSig !== styleSig) {
 				const next = buildGearEl(group.id, item.gear, item.src, style, stack, preview, group);
@@ -646,8 +796,13 @@ function renderGears() {
 			}
 			const fill = el.querySelector(".gear-bar-fill");
 			if (fill) {
-				setBarFill(fill, barPercent(item.src));
-				fill.style.backgroundColor = sourceBarColor(item.src, item.gear, group);
+				paintBarFillAndLimiter(
+					fill,
+					item.src,
+					style.showLimiter === true,
+					sourceBarColor(item.src, item.gear, group),
+					"left"
+				);
 			}
 			const trough = el.querySelector(".gear-bar.has-trough .gear-bar-clip");
 			if (trough) {

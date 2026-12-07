@@ -903,6 +903,27 @@ void CogHudSuppress::CollectSuppressions(const CogRegistry& reg, std::vector<Cog
 
 	auto addLinked = [&](std::string_view linked, CogHudSuppressController controller) {
 		const auto keys = ExpandHudKeys(linked);
+		if (keys.empty()) {
+			return;
+		}
+		// Multi-target packs (cog.magicka → vanilla Magica + TrueHUD, etc.) must soft-hide every
+		// target, but Active Suppressions should show one Magicka row — not one per Scaleform path.
+		std::string rowKey;
+		if (const auto* entry = CogHudAliases::Find(linked)) {
+			rowKey = entry->alias;
+		} else {
+			const auto shared = CogHudSuppress::AliasForKey(keys.front());
+			if (!shared.empty() &&
+				std::all_of(keys.begin(), keys.end(), [&](const std::string& k) {
+					return CogHudSuppress::AliasForKey(k) == shared;
+				})) {
+				rowKey = shared;
+			}
+		}
+		if (!rowKey.empty()) {
+			add(std::move(rowKey), std::move(controller));
+			return;
+		}
 		for (std::size_t i = 0; i < keys.size(); ++i) {
 			auto c = controller;
 			add(keys[i], i + 1 == keys.size() ? std::move(controller) : std::move(c));
@@ -1027,6 +1048,40 @@ void CogHudSuppress::CollectSuppressions(const CogRegistry& reg, std::vector<Cog
 			}
 			continue;
 		}
+		if (type == "cog-gate") {
+			// Gate soft-hide owner: walk playlist gearIds + gear appearance (not gizmo.hudSuppress).
+			// Per-instance suppressHud (default on): off = export-only for this Gate's playlist.
+			if (!CogRegistryJson::GizmoSettingsBool(gizmo, "suppressHud", true)) {
+				continue;
+			}
+			for (const auto& gearId : ParseStringArrayJson(
+					 CogRegistryJson::GizmoSettingsRawJson(gizmo, "gearIds", "[]"))) {
+				const CogGear* gear = nullptr;
+				for (const auto& g : reg._gears) {
+					if (g.id == gearId) {
+						gear = &g;
+						break;
+					}
+				}
+				if (!gear) {
+					continue;
+				}
+				bool hideDup = false;
+				std::string linked;
+				effectiveHud(*gear, hideDup, linked);
+				if (!hideDup || linked.empty()) {
+					continue;
+				}
+				CogHudSuppressController c;
+				c.kind = "gizmo";
+				c.id = gizmo.id;
+				c.label = gizmoLabel;
+				c.role = "hide";
+				c.active = true;
+				addLinked(linked, std::move(c));
+			}
+			continue;
+		}
 		// Universal root hudSuppress (builtins + customs). Instance-gated, not visibility-gated —
 		// keys on the placed gizmo apply even when visibility is none (""). Feed/Shout write via cog-hudSuppress.
 		for (const auto& raw : gizmo.hudSuppress) {
@@ -1070,6 +1125,9 @@ namespace
 			if (!row.alias.empty()) {
 				next.insert(row.alias);
 			}
+			for (auto& key : ExpandHudKeys(row.key)) {
+				next.insert(std::move(key));
+			}
 		}
 		std::lock_guard lock(g_policyMutex);
 		g_policySuppressedKeys = std::move(next);
@@ -1081,7 +1139,15 @@ namespace
 			if (!row.hidden || !CogHudSuppress::IsSoftHideKey(row.key)) {
 				continue;
 			}
-			out.insert(row.key);
+			// Row identity may be a pack alias (cog.magicka); expand to concrete Scaleform keys.
+			auto expanded = ExpandHudKeys(row.key);
+			if (expanded.empty()) {
+				out.insert(row.key);
+				continue;
+			}
+			for (auto& key : expanded) {
+				out.insert(std::move(key));
+			}
 		}
 	}
 }

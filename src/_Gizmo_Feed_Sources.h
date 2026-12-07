@@ -2,7 +2,6 @@
 
 #include <cstdint>
 #include <filesystem>
-#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -85,8 +84,6 @@ namespace CogFeedSources
 	void EndRegister(std::string sourceMod);
 
 	[[nodiscard]] bool IsRegistered(std::string_view sourceId);
-	/** Copy of catalog entry when present. */
-	[[nodiscard]] std::optional<Entry> Find(std::string_view sourceId);
 
 	/** Map legacy cog-feed* / empty → canonical id used for routing (empty/unknown → notifications). */
 	[[nodiscard]] std::string CanonicalSourceId(std::string_view raw);

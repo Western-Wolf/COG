@@ -18,7 +18,7 @@ target("COG")
 	add_headerfiles("src/**.h")
 	add_includedirs("src")
 	set_pcxxheader("src/pch.h")
-	add_syslinks("windowscodecs", "ole32")
+	add_syslinks("windowscodecs", "ole32", "ws2_32")
 
 	before_build(function (target)
 		os.execv("dotnet", {
@@ -41,6 +41,14 @@ target("COG")
 			os.cp(pdb, plugin_dir)
 		end
 		os.cp(path.join(cog_dir, "view/index.html"), path.join(view_dir, "overlay.html"))
+		-- Gate companion page (localhost HTTP).
+		local gate_dir = path.join(view_dir, "gate")
+		os.mkdir(gate_dir)
+		if os.isdir(path.join(cog_dir, "view/gate")) then
+			for _, file in ipairs(os.files(path.join(cog_dir, "view/gate/*"))) do
+				os.cp(file, gate_dir)
+			end
+		end
 		for _, css in ipairs(os.files(path.join(cog_dir, "view/_*.css"))) do
 			os.cp(css, view_dir)
 		end
@@ -174,7 +182,7 @@ target("COG")
 			os.cp(aliases_src, path.join(cog_data, "aliases", "_COG.json"))
 		end
 		-- Per-type translation packs (gizmoTypes/<typeId>/translations/*.json).
-		local gizmo_types_with_i18n = { "cog-clock", "cog-feed", "cog-shout-meter", "cog-suppressor" }
+		local gizmo_types_with_i18n = { "cog-clock", "cog-feed", "cog-shout-meter", "cog-suppressor", "cog-gate" }
 		for _, type_id in ipairs(gizmo_types_with_i18n) do
 			local pack_src = path.join(cog_dir, "plugin/gizmoTypes", type_id, "translations")
 			local pack_dst = path.join(cog_data, "gizmoTypes", type_id, "translations")

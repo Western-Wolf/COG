@@ -355,6 +355,7 @@ function frameGearStructureSig(gauge, src, gear, inset) {
 		showBar ? 1 : 0,
 		showValue ? 1 : 0,
 		gaugeSettings(gauge).barTrough === true ? 1 : 0,
+		gaugeSettings(gauge).showLimiter === true ? 1 : 0,
 		gauge.display.width,
 		gauge.display.height,
 		gaugeSettings(gauge).fontSize,
@@ -409,9 +410,20 @@ function patchGaugeFrameLive(el, gauge, src, gear) {
 		isRatio && typeof numberFormatShowsTotal === "function" && numberFormatShowsTotal(fmt);
 	const fillEl = host.querySelector(".gear-bar-fill");
 	if (fillEl) {
-		setBarFill(fillEl, barPercent(src));
-		fillEl.style.backgroundColor =
+		const fillColor =
 			typeof sourceBarColor === "function" ? sourceBarColor(src, gear, group) : themeFill();
+		if (typeof paintBarFillAndLimiter === "function") {
+			paintBarFillAndLimiter(
+				fillEl,
+				src,
+				gaugeSettings(gauge).showLimiter === true,
+				fillColor,
+				"left"
+			);
+		} else {
+			setBarFill(fillEl, barPercent(src));
+			fillEl.style.backgroundColor = fillColor;
+		}
 		const trough = host.querySelector(".gear-bar.has-trough .gear-bar-clip");
 		if (trough && typeof sourceBorderColor === "function") {
 			trough.style.borderColor = sourceBorderColor(src, gear, group);
@@ -474,7 +486,10 @@ function paintGaugeFrameGear(el, gauge, src, gear, inset) {
 		showNumber && isRatio && typeof numberFormatShowsTotal === "function" && numberFormatShowsTotal(fmt);
 	// Fake a minimal group so gear colour helpers keep working.
 	const group = { id: `frame:${gauge.id}`, style: {} };
-	const style = { barTrough: gaugeSettings(gauge).barTrough === true };
+	const style = {
+		barTrough: gaugeSettings(gauge).barTrough === true,
+		showLimiter: gaugeSettings(gauge).showLimiter === true
+	};
 	const willShowIcon = showIcon;
 	const willShowNumber = showNumber && (showBar || showValue);
 	const willShowLabel = showLabel;
@@ -588,8 +603,9 @@ function paintGaugeFrameGear(el, gauge, src, gear, inset) {
 			const sheen = document.createElement("span");
 			sheen.className = "gear-bar-sheen";
 			fillEl.appendChild(sheen);
-			fillEl.style.backgroundColor =
+			const fillColor =
 				typeof sourceBarColor === "function" ? sourceBarColor(src, gear, group) : themeFill();
+			fillEl.style.backgroundColor = fillColor;
 			clip.appendChild(fillEl);
 			bar.appendChild(clip);
 			if (showValue) {
@@ -599,7 +615,11 @@ function paintGaugeFrameGear(el, gauge, src, gear, inset) {
 				bar.appendChild(value);
 			}
 			numberBlock.appendChild(bar);
-			setBarFill(fillEl, barPercent(src));
+			if (typeof paintBarFillAndLimiter === "function") {
+				paintBarFillAndLimiter(fillEl, src, style.showLimiter === true, fillColor, "left");
+			} else {
+				setBarFill(fillEl, barPercent(src));
+			}
 		} else if (showValue) {
 			const value = document.createElement("div");
 			value.className = "gear-value";
@@ -969,6 +989,17 @@ function fillGaugeFrameEditor(panel, gauge, gid, live) {
 		patchGauge(gid, { numberFormat: normalizeNumberFormat(ev.target.value, "barPercent") });
 	});
 	gearRow.appendChild(numberFormatField);
+
+	const limiter = document.createElement("label");
+	limiter.className = "pos-field compact mid";
+	limiter.innerHTML = `<span>Show Limiter</span><input type="checkbox" data-role="showLimiter">`;
+	tagFieldLabel(limiter, "cog-show-limiter", "Show Limiter");
+	const limiterBox = limiter.querySelector("input");
+	limiterBox.checked = gaugeSettings(gauge).showLimiter === true;
+	limiterBox.addEventListener("change", () => {
+		patchGauge(gid, { showLimiter: limiterBox.checked });
+	});
+	gearRow.appendChild(limiter);
 
 	const trough = document.createElement("label");
 	trough.className = "pos-field compact mid";

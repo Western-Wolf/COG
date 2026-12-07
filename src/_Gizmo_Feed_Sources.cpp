@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "_Gizmo_Feed_Sources.h"
+#include "_Gizmo_Feed_API.h"
 #include "_Gizmo_Storage.h"
 #include "_Core_Registry.h"
 #include "_Core_Registry_Json.h"
@@ -9,10 +10,13 @@
 #include "_UI_CogUi.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cctype>
+#include <chrono>
 #include <fstream>
 #include <iterator>
 #include <mutex>
+#include <thread>
 #include <unordered_map>
 #include <unordered_set>
 
@@ -25,18 +29,17 @@ namespace
 	std::unordered_map<std::string, std::size_t> g_index;  // id → catalog index
 	std::unordered_set<std::string> g_batchOpen;           // sourceMod lower
 	std::unordered_map<std::string, std::unordered_set<std::string>> g_batchSeen;  // mod → ids this batch
-	std::unordered_map<std::string, std::string> g_modPlugin;  // mod → pluginFile
 
-	std::string TrimCopy(std::string s)
-	{
-		while (!s.empty() && std::isspace(static_cast<unsigned char>(s.front()))) {
-			s.erase(s.begin());
-		}
-		while (!s.empty() && std::isspace(static_cast<unsigned char>(s.back()))) {
-			s.pop_back();
-		}
-		return s;
-	}
+	/** Coalesce Feed EndRegister UI: flush at N batches or after quiet debounce (whichever first). */
+	constexpr int kFeedCatalogCoalesceCount = 8;
+	constexpr auto kFeedCatalogCoalesceWait = std::chrono::milliseconds(100);
+	std::atomic<int> g_feedCatalogPending{ 0 };
+	std::atomic<bool> g_feedCatalogFlushQueued{ false };
+	std::mutex g_feedCatalogCoalesceMu;
+	std::chrono::steady_clock::time_point g_feedCatalogLastSchedule{};
+
+	using CogRegistryJson::EscapeJson;
+	using CogRegistryJson::TrimCopy;
 
 	std::string LowerCopy(std::string s)
 	{
@@ -44,35 +47,6 @@ namespace
 			c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
 		}
 		return s;
-	}
-
-	std::string EscapeJson(std::string_view raw)
-	{
-		std::string out;
-		out.reserve(raw.size() + 8);
-		for (char c : raw) {
-			switch (c) {
-			case '\\':
-				out += "\\\\";
-				break;
-			case '"':
-				out += "\\\"";
-				break;
-			case '\n':
-				out += "\\n";
-				break;
-			case '\r':
-				out += "\\r";
-				break;
-			case '\t':
-				out += "\\t";
-				break;
-			default:
-				out += c;
-				break;
-			}
-		}
-		return out;
 	}
 
 	bool ParseSettingsRoot(const CogGizmo& g, CogJson::Value& root)
@@ -283,6 +257,21 @@ namespace
 		CogFeedSources::SourceStorageDir(id);
 	}
 
+	/** Drop third-party catalog rows (instance settings.sources.* on disk stay). */
+	void ClearNonBuiltinCatalogUnlocked()
+	{
+		const auto builtinKey = LowerCopy(CogFeedSources::kBuiltinMod);
+		g_catalog.erase(
+			std::remove_if(
+				g_catalog.begin(),
+				g_catalog.end(),
+				[&](const CogFeedSources::Entry& e) { return LowerCopy(e.sourceMod) != builtinKey; }),
+			g_catalog.end());
+		RebuildIndexUnlocked();
+		g_batchOpen.clear();
+		g_batchSeen.clear();
+	}
+
 	void RegisterAllBuiltinsUnlocked()
 	{
 		const std::string modKey = LowerCopy(CogFeedSources::kBuiltinMod);
@@ -412,9 +401,15 @@ void CogFeedSources::OnLoadSessionReady()
 	{
 		std::lock_guard lock(g_mutex);
 		MigrateLegacySourceFolders();
+		// Same SKSE process / new load: drop mod catalog ghosts until they Begin/EndRegister again.
+		// Placed Feed settings.sources.<id> bags on disk are kept (player toggles survive).
+		ClearNonBuiltinCatalogUnlocked();
 		RegisterAllBuiltinsUnlocked();
 		g_ready = true;
 	}
+	// Prisma UI survives loads — wipe Notify meters/toasts so orphan receipts cannot stick.
+	CogFeed::ClearLiveState();
+	CogUi::Interop("clearFeedLiveState", "");
 	CogRegistry::Get().MarkCatalogDirty();
 	CogRegistry::Get().MarkLayoutDirty();
 	SendFeedReadyEvent();
@@ -435,13 +430,10 @@ void CogFeedSources::BeginRegister(std::string sourceMod, std::string pluginFile
 	}
 	// Reserved COG / COG.* gate lives in the Papyrus wrapper (PapyrusBeginRegister).
 	const auto key = LowerCopy(sourceMod);
+	(void)pluginFile;  // Papyrus API keeps the arg; unused after B3 unload clear (no plugin→mod map).
 	std::lock_guard lock(g_mutex);
 	g_batchOpen.insert(key);
 	g_batchSeen[key].clear();
-	pluginFile = TrimCopy(std::move(pluginFile));
-	if (!pluginFile.empty()) {
-		g_modPlugin[key] = std::move(pluginFile);
-	}
 }
 
 std::int32_t CogFeedSources::RegisterSource(
@@ -462,42 +454,59 @@ std::int32_t CogFeedSources::RegisterSource(
 	// Reserved COG / COG.* / cog-* gates live in the Papyrus wrapper (PapyrusRegisterSource).
 	// Builtins seed via RegisterBuiltinUnlocked and never call this.
 	const auto modKey = LowerCopy(sourceMod);
-	std::lock_guard lock(g_mutex);
-	if (!g_batchOpen.count(modKey)) {
-		logger::warn(
-			"COG_Feed_API.RegisterSource '{}' rejected: no open BeginRegister for '{}'",
-			sourceId,
-			sourceMod);
-		return 0;
-	}
-	if (displayName.empty()) {
-		displayName = sourceId;
-	}
-	Entry e;
-	e.id = sourceId;
-	e.sourceMod = sourceMod;
-	e.displayName = std::move(displayName);
-	e.settingsHtmlRel = std::string("gizmoTypes/cog-feed/sources/") + sourceId + ".html";
-	e.colourVars = ParseStringArrayJson(colourVarsJson);
-	e.hudSuppress = ParseStringArrayJson(hudSuppressJson);
-	// Migration Code for Transition from v1.11 or earlier to v1.2
-	CogHudAliases::MigrateTokenList(e.hudSuppress);
-	e.receipt = g_nextReceipt++;
-	if (e.receipt <= 0) {
-		g_nextReceipt = 1;
+	std::int32_t receipt = 0;
+	std::string htmlPath;
+	{
+		std::lock_guard lock(g_mutex);
+		if (!g_batchOpen.count(modKey)) {
+			logger::warn(
+				"COG_Feed_API.RegisterSource '{}' rejected: no open BeginRegister for '{}'",
+				sourceId,
+				sourceMod);
+			return 0;
+		}
+		if (displayName.empty()) {
+			displayName = sourceId;
+		}
+		Entry e;
+		e.id = sourceId;
+		e.sourceMod = sourceMod;
+		e.displayName = std::move(displayName);
+		e.settingsHtmlRel = std::string("gizmoTypes/cog-feed/sources/") + sourceId + ".html";
+		e.colourVars = ParseStringArrayJson(colourVarsJson);
+		e.hudSuppress = ParseStringArrayJson(hudSuppressJson);
+		// Migration Code for Transition from v1.11 or earlier to v1.2
+		CogHudAliases::MigrateTokenList(e.hudSuppress);
 		e.receipt = g_nextReceipt++;
+		if (e.receipt <= 0) {
+			g_nextReceipt = 1;
+			e.receipt = g_nextReceipt++;
+		}
+		const auto it = g_index.find(sourceId);
+		if (it != g_index.end()) {
+			const auto& existing = g_catalog[it->second];
+			if (LowerCopy(existing.sourceMod) != modKey) {
+				logger::warn(
+					"COG_Feed_API.RegisterSource '{}' rejected: already owned by '{}' (caller '{}')",
+					sourceId,
+					existing.sourceMod,
+					sourceMod);
+				return 0;
+			}
+		}
+		g_batchSeen[modKey].insert(sourceId);
+		receipt = e.receipt;
+		htmlPath = settingsHtmlPath;
+		if (it != g_index.end()) {
+			g_catalog[it->second] = std::move(e);
+		} else {
+			g_index[sourceId] = g_catalog.size();
+			g_catalog.push_back(std::move(e));
+		}
 	}
-	CopySettingsHtmlIfNeeded(sourceId, settingsHtmlPath);
+	// Disk I/O outside the catalog mutex so CatalogJson / other readers are not stalled.
+	CopySettingsHtmlIfNeeded(sourceId, htmlPath);
 	SourceStorageDir(sourceId);
-	g_batchSeen[modKey].insert(sourceId);
-	const auto receipt = e.receipt;
-	const auto it = g_index.find(sourceId);
-	if (it != g_index.end()) {
-		g_catalog[it->second] = std::move(e);
-		return receipt;
-	}
-	g_index[sourceId] = g_catalog.size();
-	g_catalog.push_back(std::move(e));
 	return receipt;
 }
 
@@ -534,13 +543,58 @@ void CogFeedSources::EndRegister(std::string sourceMod)
 
 namespace
 {
-	void MarkFeedCatalogDirtyOnMain()
+	void FlushFeedCatalogPushOnMain()
 	{
-		CogUi::RunOnMainThread([]() {
-			CogRegistry::Get().MarkCatalogDirty();
-			CogRegistry::Get().MarkLayoutDirty();
-			CogRegistry::Get().PushToUi();
-		});
+		const int n = g_feedCatalogPending.exchange(0);
+		g_feedCatalogFlushQueued.store(false);
+		if (n <= 0) {
+			return;
+		}
+		// Catalog-only: update Feed source modules + HTML; do not force a full layout snapshot.
+		if (CogRegistry::Get().IsLoading()) {
+			return;
+		}
+		CogRegistry::Get().SyncHudDuplicates();
+		CogUi::Interop("applyFeedSourceCatalog", CogFeedSources::CatalogJson(true));
+	}
+
+	void ScheduleFeedCatalogPush()
+	{
+		g_feedCatalogPending.fetch_add(1);
+		{
+			std::lock_guard lock(g_feedCatalogCoalesceMu);
+			g_feedCatalogLastSchedule = std::chrono::steady_clock::now();
+		}
+		if (g_feedCatalogPending.load() >= kFeedCatalogCoalesceCount) {
+			CogUi::RunOnMainThread([]() { FlushFeedCatalogPushOnMain(); });
+			return;
+		}
+		if (g_feedCatalogFlushQueued.exchange(true)) {
+			return;
+		}
+		std::thread([]() {
+			for (;;) {
+				std::this_thread::sleep_for(std::chrono::milliseconds(25));
+				const int pending = g_feedCatalogPending.load();
+				if (pending <= 0) {
+					g_feedCatalogFlushQueued.store(false);
+					if (g_feedCatalogPending.load() > 0 && !g_feedCatalogFlushQueued.exchange(true)) {
+						continue;
+					}
+					return;
+				}
+				std::chrono::steady_clock::time_point last;
+				{
+					std::lock_guard lock(g_feedCatalogCoalesceMu);
+					last = g_feedCatalogLastSchedule;
+				}
+				const auto quiet = std::chrono::steady_clock::now() - last;
+				if (pending >= kFeedCatalogCoalesceCount || quiet >= kFeedCatalogCoalesceWait) {
+					CogUi::RunOnMainThread([]() { FlushFeedCatalogPushOnMain(); });
+					return;
+				}
+			}
+		}).detach();
 	}
 }
 
@@ -552,20 +606,6 @@ bool CogFeedSources::IsRegistered(std::string_view sourceId)
 	}
 	std::lock_guard lock(g_mutex);
 	return g_index.find(id) != g_index.end();
-}
-
-std::optional<CogFeedSources::Entry> CogFeedSources::Find(std::string_view sourceId)
-{
-	auto id = TrimCopy(std::string(sourceId));
-	if (id.empty()) {
-		return std::nullopt;
-	}
-	std::lock_guard lock(g_mutex);
-	const auto it = g_index.find(id);
-	if (it == g_index.end() || it->second >= g_catalog.size()) {
-		return std::nullopt;
-	}
-	return g_catalog[it->second];
 }
 
 std::string CogFeedSources::CanonicalSourceId(std::string_view raw)
@@ -611,10 +651,14 @@ std::string CogFeedSources::RouteSourceId(std::string_view raw)
 	if (canon.empty()) {
 		return kIdNotifications;
 	}
-	if (IsRegistered(canon)) {
+	// Builtins (canonical ids) always route to themselves when provided that way.
+	if (canon == kIdNotifications || canon == kIdInventory || canon == kIdLocation ||
+		canon == kIdSkills || canon == kIdQuests || canon == kIdEffects) {
 		return canon;
 	}
-	return kIdNotifications;
+	// Mod / example source ids: keep the id whether or not the catalog row is live yet so
+	// SourceSectionVisible + JS paint follow settings.sources.<id> (not a Notifications divert).
+	return canon;
 }
 
 bool CogFeedSources::CanonicalizeInstanceSettings(CogJson::Value& settings)
@@ -843,11 +887,15 @@ std::string CogFeedSources::SourceFieldString(
 
 std::string CogFeedSources::CatalogJson(bool includeHtmlBodies)
 {
-	std::lock_guard lock(g_mutex);
+	std::vector<Entry> snapshot;
+	{
+		std::lock_guard lock(g_mutex);
+		snapshot = g_catalog;
+	}
 	std::string o = "[";
 	bool first = true;
 	const auto dataRoot = CogGizmoStorage::DataRoot();
-	for (const auto& e : g_catalog) {
+	for (const auto& e : snapshot) {
 		if (!first) {
 			o += ',';
 		}
@@ -858,15 +906,12 @@ std::string CogFeedSources::CatalogJson(bool includeHtmlBodies)
 		o += EscapeJson(e.sourceMod);
 		o += "\",\"displayName\":\"";
 		o += EscapeJson(e.displayName);
-		o += "\",\"settingsHtmlRel\":\"";
-		o += EscapeJson(e.settingsHtmlRel);
 		o += "\",\"colourVars\":";
 		o += StringifyStringArray(e.colourVars);
 		o += ",\"hudSuppress\":";
 		o += StringifyStringArray(e.hudSuppress);
-		o += ",\"receipt\":";
-		o += std::to_string(e.receipt);
 		if (includeHtmlBodies) {
+			// HTML read outside g_mutex (snapshot already taken).
 			std::string htmlBody;
 			const auto htmlPath = dataRoot / "gizmoTypes" / "cog-feed" / "sources" / (e.id + ".html");
 			std::ifstream in(htmlPath, std::ios::binary);
@@ -961,8 +1006,8 @@ namespace
 			return;
 		}
 		CogFeedSources::EndRegister(std::move(sourceMod));
-		// Catalog dirty → applyFeedSourceCatalog with settingsHtml (layout-only push is metadata-only).
-		MarkFeedCatalogDirtyOnMain();
+		// Coalesce: one applyFeedSourceCatalog after N EndRegisters or ~100ms quiet (not a full snapshot).
+		ScheduleFeedCatalogPush();
 	}
 
 	bool PapyrusIsFeedReady(RE::StaticFunctionTag*)

@@ -18,6 +18,8 @@ namespace CogLive
 	/** Werewolf or Vampire Lord beast form — shout meter / shout cooldown stay hidden. */
 	bool PlayerInBeastForm();
 	void PlayerActorPercent(RE::ActorValue av, float& current, float& maximum);
+	/** Also writes unimpaired capacity (max of permanent AV and current max) for limiter bars. */
+	void PlayerActorPercent(RE::ActorValue av, float& current, float& maximum, float& capacity);
 	float BeastSecondsLeft(RE::FormID raceId, const char* raceFile, RE::FormID backTimeId, const char* backFile);
 	int VampireStage();
 	int PlayerEquippedArrowCount();

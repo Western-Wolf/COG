@@ -33,6 +33,8 @@ struct CogSource
 	double value = 0.0;
 	double current = 0.0;
 	double maximum = 0.0;
+	/** Full bar capacity (unimpaired). When > maximum, (capacity-maximum) is the limiter region. */
+	double capacity = 0.0;
 	std::string icon;
 	/** Hex (#RRGGBB) or compact JSON stop array; empty = unset. */
 	std::string iconColor;
@@ -48,6 +50,7 @@ struct CogGroupSettings
 	bool showLabel = false;
 	bool showIcon = true;
 	bool showNumber = true;
+	bool showLimiter = false;
 	bool barTrough = true;
 	// hideAt reveal for percent/timer: "" | "alpha" | "up" | "down" | "alphaUp" | "alphaDown"
 	std::string fillFromHidden;
@@ -144,6 +147,7 @@ struct CogGaugeSettings
 	float insideSize = 65.0f;
 	std::string displayMode = "gear";
 	bool neverHide = true;
+	bool showLimiter = false;
 	bool barTrough = false;
 	std::string numberFormat = "barPercent";
 	std::string pictureIcon;
@@ -328,7 +332,12 @@ public:
 	/** Lean tick payload: sources + gameTime + shoutMeter + gizmo livePayload (no layout/catalog). */
 	std::string BuildLivePatchJson();
 	void PushToUi();
-	void PushLivePercent(const char* mod, const char* name, float current, float maximum);
+	void PushLivePercent(
+		const char* mod,
+		const char* name,
+		float current,
+		float maximum,
+		float capacity = -1.0f);
 	void SyncHudDuplicates();
 	void OnLoadingMenuOpened();
 	void OnLoadingMenuClosed();
@@ -351,6 +360,10 @@ public:
 	bool HasVisibleFeedShowingInventory() const;
 	/** Any group/gauge/gizmo with the menu visibility flag (keeps overlay during soft-hide). */
 	bool HasAnyMenuChannelEntity() const;
+	/** True if at least one cog-gate gizmo instance is configured (server consent). */
+	bool HasAnyGateGizmo() const;
+	/** JSON gear frame for Gate WS clients; empty if union playlist is empty. */
+	std::string BuildGateGearFrameJson();
 	bool HasVisibleFeedDivertingLocationDiscovery() const;
 	bool HasVisibleFeedDivertingCurrentLocation() const;
 	/** Play-visible Feed with Skills section on — diverts kSkillIncrease (no soft-hide). */

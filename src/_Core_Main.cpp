@@ -2,7 +2,9 @@
 #include "_UI_CogUi.h"
 #include "_Gears_LiveStats.h"
 #include "_Gears_Inventory.h"
+#include "_Gate_Server.h"
 #include "_Gizmo_Feed.h"
+#include "_Core_Json.h"
 #include "_Gizmo_Feed_API.h"
 #include "_Gizmo_Feed_Sources.h"
 #include "_Gizmo_Feed_SourceActiveEffects.h"
@@ -216,6 +218,30 @@ namespace
 			CogUi::RunOnMainThread([id]() { CogFeed::ExpireReceipt(id); });
 			return;
 		}
+		if (msg.rfind("gate:", 0) == 0) {
+			const auto json = msg.substr(5);
+			CogUi::RunOnMainThread([json]() {
+				CogJson::Value root;
+				std::string err;
+				if (!CogJson::Parse(json, root, err) || !root.IsObject()) {
+					return;
+				}
+				CogJson::ParseContext ctx;
+				const auto op = ctx.GetString(root, "op");
+				const auto token = ctx.GetString(root, "token");
+				const auto clientId = ctx.GetString(root, "clientId");
+				const auto name = ctx.GetString(root, "name");
+				if (op == "stop") {
+					CogGateServer::StopClient(token, clientId);
+				} else if (op == "block") {
+					CogGateServer::BlockClient(token, clientId, name);
+				} else if (op == "unblock") {
+					CogGateServer::UnblockClient(token, clientId);
+				}
+				CogRegistry::Get().PushToUi();
+			});
+			return;
+		}
 		logger::info("JS -> SKSE: {}", msg);
 	}
 
@@ -262,6 +288,7 @@ namespace
 
 		CogIcon::EnsureFallbackIconOnDisk();
 		CogUi::SetApi(prisma, view);
+		CogGateServer::LoadBlockedFromDisk();
 		CogRegistry::Get().LoadConfig();
 		// Feed storage ensure + 1.11→1.2 folder migrate + builtin RegisterSource batch + COG_Feed_Ready.
 		CogFeedSources::Bootstrap();

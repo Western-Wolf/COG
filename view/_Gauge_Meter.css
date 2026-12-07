@@ -80,6 +80,19 @@
 	z-index: 1;
 }
 
+/* Flat impairment zone (no sheen) — opposite end from fill. */
+.gauge-bar-limiter {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	right: 0;
+	height: 100%;
+	width: 0%;
+	z-index: 0;
+	pointer-events: none;
+	transition: width 70ms linear;
+}
+
 .gauge-bar-fill .gear-bar-sheen {
 	z-index: 1;
 }
@@ -152,8 +165,13 @@
 
 .gauge-arc-trough,
 .gauge-arc-fill,
-.gauge-arc-fill-sheen {
+.gauge-arc-fill-sheen,
+.gauge-arc-limiter {
 	stroke: none;
+}
+
+.gauge-arc-limiter {
+	pointer-events: none;
 }
 
 .gauge-arc-fill-sheen {

@@ -660,10 +660,16 @@ float CogLive::PlayerHowlRemaining()
 
 namespace
 {
-	void ActorValuePoolPercent(RE::Actor* actor, RE::ActorValue av, float& current, float& maximum)
+	void ActorValuePoolPercent(
+		RE::Actor* actor,
+		RE::ActorValue av,
+		float& current,
+		float& maximum,
+		float& capacity)
 	{
 		current = 0.0f;
 		maximum = 0.0f;
+		capacity = 0.0f;
 		auto* values = actor ? actor->AsActorValueOwner() : nullptr;
 		if (!values) {
 			return;
@@ -680,13 +686,27 @@ namespace
 		if (maximum < current) {
 			maximum = current;
 		}
+		// Unimpaired bar length: permanent AV (Survival cold/hunger/fatigue shrinks GetActorValueMax
+		// below permanent). Buffs that raise max expand capacity with maximum.
+		const float permanent = values->GetPermanentActorValue(av);
+		capacity = (std::max)(permanent, maximum);
+		if (capacity < current) {
+			capacity = current;
+		}
 	}
 }  // namespace
 
 void CogLive::PlayerActorPercent(RE::ActorValue av, float& current, float& maximum)
 {
+	float capacity = 0.0f;
 	auto* player = RE::PlayerCharacter::GetSingleton();
-	ActorValuePoolPercent(player, av, current, maximum);
+	ActorValuePoolPercent(player, av, current, maximum, capacity);
+}
+
+void CogLive::PlayerActorPercent(RE::ActorValue av, float& current, float& maximum, float& capacity)
+{
+	auto* player = RE::PlayerCharacter::GetSingleton();
+	ActorValuePoolPercent(player, av, current, maximum, capacity);
 }
 
 void CogLive::ReadMountStamina(float& current, float& maximum)
@@ -701,7 +721,8 @@ void CogLive::ReadMountStamina(float& current, float& maximum)
 	if (!player->GetMount(mount) || !mount) {
 		return;
 	}
-	ActorValuePoolPercent(mount.get(), RE::ActorValue::kStamina, current, maximum);
+	float capacity = 0.0f;
+	ActorValuePoolPercent(mount.get(), RE::ActorValue::kStamina, current, maximum, capacity);
 	if (maximum < 0.0001f) {
 		maximum = 1.0f;
 		current = 0.0f;

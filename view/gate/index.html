@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>COG Gate</title>
+	<link rel="stylesheet" href="gate.css">
+</head>
+<body>
+	<header class="hero">
+		<img class="logo" src="/icons/COG/gate.svg" alt="">
+		<h1>COG Gate</h1>
+	</header>
+	<hr class="rule">
+	<section class="controls">
+		<label><input type="checkbox" id="respect-hide" checked> Respect Hide When</label>
+		<label><input type="checkbox" id="fade-from-hidden" checked> Fade from Hidden</label>
+		<label>Sort
+			<select id="sort">
+				<option value="order" selected>Gizmo Order</option>
+				<option value="title">Title</option>
+				<option value="value">Value</option>
+			</select>
+		</label>
+		<p id="status" class="status">Connecting…</p>
+	</section>
+	<hr class="rule">
+	<main id="grid" class="grid"></main>
+	<script src="gate.js"></script>
+</body>
+</html>

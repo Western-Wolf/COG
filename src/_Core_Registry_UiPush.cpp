@@ -12,6 +12,9 @@
 #include "_UI_CogUi.h"
 #include "_Core_Json.h"
 #include "_Core_ProductVersion.h"
+#include "_Gate_Server.h"
+
+#include <chrono>
 
 #include "RE/C/Calendar.h"
 #include "RE/S/Sky.h"
@@ -266,7 +269,8 @@ std::string CogRegistry::BuildSnapshotJson()
 		  << "\",\"hudHideDuplicate\":" << (src.hudHideDuplicate ? "true" : "false") << ",\"type\":\""
 		  << TypeKey(src.type) << "\",\"value\":" << src.value;
 		if (src.type == CogVarType::Percent || src.type == CogVarType::Timer) {
-			o << ",\"current\":" << src.current << ",\"maximum\":" << src.maximum;
+			o << ",\"current\":" << src.current << ",\"maximum\":" << src.maximum
+			  << ",\"capacity\":" << (src.capacity > 0.0 ? src.capacity : src.maximum);
 		}
 		o << "}";
 	}
@@ -536,6 +540,7 @@ std::string CogRegistry::BuildSnapshotJson()
 	// Metadata only here — HTML bodies go via applyFeedSourceCatalog (Interop size).
 	o << ",\"feedSources\":" << CogFeedSources::CatalogJson(false);
 	o << ",\"suppressionAliases\":" << CogHudSuppress::KnownAliasesJson();
+	o << ",\"gate\":" << CogGateServer::StatusJson();
 	o << "}";
 	return o.str();
 }
@@ -601,7 +606,8 @@ std::string CogRegistry::BuildLivePatchJson()
 		  << "\",\"hudHideDuplicate\":" << (src.hudHideDuplicate ? "true" : "false") << ",\"type\":\""
 		  << TypeKey(src.type) << "\",\"value\":" << src.value;
 		if (src.type == CogVarType::Percent || src.type == CogVarType::Timer) {
-			o << ",\"current\":" << src.current << ",\"maximum\":" << src.maximum;
+			o << ",\"current\":" << src.current << ",\"maximum\":" << src.maximum
+			  << ",\"capacity\":" << (src.capacity > 0.0 ? src.capacity : src.maximum);
 		}
 		o << "}";
 	}
@@ -620,12 +626,316 @@ std::string CogRegistry::BuildLivePatchJson()
 		o << (g.livePayloadJson.empty() ? "null" : g.livePayloadJson);
 		o << "}";
 	}
+	o << "],\"gate\":" << CogGateServer::StatusJson() << "}";
+	return o.str();
+}
+
+bool CogRegistry::HasAnyGateGizmo() const
+{
+	std::lock_guard lock(_mutex);
+	for (const auto& g : _gizmos) {
+		if (CogRegistryJson::NormalizeGizmoType(g.typeId) == "cog-gate") {
+			return true;
+		}
+	}
+	return false;
+}
+
+namespace
+{
+	double Clamp01_100(double v)
+	{
+		if (v < 0.0) {
+			return 0.0;
+		}
+		if (v > 100.0) {
+			return 100.0;
+		}
+		return v;
+	}
+
+	double GateMeterAxis(const CogSource* src)
+	{
+		if (!src) {
+			return 0.0;
+		}
+		if (src->type == CogVarType::Count) {
+			return src->value < 0 ? 0.0 : src->value;
+		}
+		return Clamp01_100(src->value);
+	}
+
+	/** Match overlay sampleRampForSource / sampleBarRampForSource (+ truncateColorRampAt100). */
+	std::string SampleGateIconColor(const std::string& ramp, const CogSource* src)
+	{
+		const double axis = GateMeterAxis(src);
+		// Counts keep the full unbounded icon map; percent/timer drop post-100 stops.
+		if (src && src->type == CogVarType::Count) {
+			return CogRegistryJson::SampleColorRamp(ramp, axis);
+		}
+		return CogRegistryJson::SampleColorRamp(CogRegistryJson::TruncateColorRampAt100(ramp), axis);
+	}
+
+	std::string SampleGateBarColor(const std::string& ramp, const CogSource* src)
+	{
+		// Bars are always a 0–100 map (counts have no bar fill past 100).
+		return CogRegistryJson::SampleColorRamp(
+			CogRegistryJson::TruncateColorRampAt100(ramp),
+			Clamp01_100(src ? src->value : 0.0));
+	}
+
+	/** Match overlay appearanceOf / HudSuppress: settings bag, else gear.defaults. */
+	CogGearAppearance GateResolveAppearance(const CogGear& gear, const CogSource* /*src*/)
+	{
+		if (!CogRegistryJson::AppearanceEmpty(gear.settings)) {
+			return gear.settings;
+		}
+		return gear.defaults;
+	}
+
+	bool GateIconIsAnimated(std::string_view path)
+	{
+		auto lower = CogRegistryJson::Lower(std::string(path));
+		const auto q = lower.find('?');
+		if (q != std::string::npos) {
+			lower.resize(q);
+		}
+		return lower.size() >= 4 &&
+			   (lower.ends_with(".gif") || lower.ends_with(".webp"));
+	}
+
+	/** Match overlay sourceIconRel / pickIconRampFrame (discrete hold). */
+	std::string SampleGateIconPath(const std::string& icon, const CogSource* src)
+	{
+		return CogRegistryJson::SampleIconRamp(icon, GateMeterAxis(src));
+	}
+
+	std::string LookupNameTranslation(
+		const CogTranslations::Catalog& catalog,
+		const std::string& englishKey,
+		const std::string& lang)
+	{
+		const std::string tag = "name:" + englishKey;
+		auto it = catalog.find(tag);
+		if (it == catalog.end()) {
+			// case-insensitive tag scan
+			std::string fold = tag;
+			std::transform(fold.begin(), fold.end(), fold.begin(), [](unsigned char c) {
+				return static_cast<char>(std::tolower(c));
+			});
+			for (const auto& [k, langs] : catalog) {
+				std::string kf = k;
+				std::transform(kf.begin(), kf.end(), kf.begin(), [](unsigned char c) {
+					return static_cast<char>(std::tolower(c));
+				});
+				if (kf == fold) {
+					it = catalog.find(k);
+					break;
+				}
+			}
+		}
+		if (it == catalog.end()) {
+			return englishKey;
+		}
+		auto lit = it->second.find(lang);
+		if (lit != it->second.end() && !lit->second.empty()) {
+			return lit->second;
+		}
+		lit = it->second.find("en-CA");
+		if (lit != it->second.end() && !lit->second.empty()) {
+			return lit->second;
+		}
+		return englishKey;
+	}
+
+	std::string ResolveGateTitle(
+		const CogGear& gear,
+		const CogSource* src,
+		const CogTranslations::Catalog& catalog,
+		const std::string& lang)
+	{
+		const std::string settingsName = gear.settings.displayName;
+		const std::string defaultsName = gear.defaults.displayName;
+		const std::string srcName = src ? src->displayName : "";
+		const std::string varName = !gear.varName.empty() ? gear.varName : (src ? src->varName : "");
+		const char* candidates[] = {
+			srcName.c_str(), defaultsName.c_str(), settingsName.c_str(), varName.c_str()
+		};
+		std::string englishKey;
+		for (const char* c : candidates) {
+			const std::string key = c ? c : "";
+			if (key.empty()) {
+				continue;
+			}
+			const std::string tag = "name:" + key;
+			bool hit = catalog.find(tag) != catalog.end();
+			if (!hit) {
+				std::string fold = tag;
+				std::transform(fold.begin(), fold.end(), fold.begin(), [](unsigned char c2) {
+					return static_cast<char>(std::tolower(c2));
+				});
+				for (const auto& [k, _] : catalog) {
+					std::string kf = k;
+					std::transform(kf.begin(), kf.end(), kf.begin(), [](unsigned char c2) {
+						return static_cast<char>(std::tolower(c2));
+					});
+					if (kf == fold) {
+						hit = true;
+						englishKey = key;
+						break;
+					}
+				}
+			} else {
+				englishKey = key;
+			}
+			if (!englishKey.empty()) {
+				break;
+			}
+			if (englishKey.empty() && !key.empty()) {
+				englishKey = key;
+			}
+		}
+		if (englishKey.empty()) {
+			return "—";
+		}
+		// Custom title: settings displayName that is not stock → pass through.
+		if (!settingsName.empty()) {
+			const auto stock = LookupNameTranslation(catalog, englishKey, "en-CA");
+			const auto stockLang = LookupNameTranslation(catalog, englishKey, lang);
+			auto eq = [](std::string a, std::string b) {
+				std::transform(a.begin(), a.end(), a.begin(), [](unsigned char c) {
+					return static_cast<char>(std::tolower(c));
+				});
+				std::transform(b.begin(), b.end(), b.begin(), [](unsigned char c) {
+					return static_cast<char>(std::tolower(c));
+				});
+				return a == b;
+			};
+			if (!eq(settingsName, stock) && !eq(settingsName, stockLang) && !eq(settingsName, englishKey) &&
+				!eq(settingsName, defaultsName)) {
+				return settingsName;
+			}
+		}
+		return LookupNameTranslation(catalog, englishKey, lang);
+	}
+}
+
+std::string CogRegistry::BuildGateGearFrameJson()
+{
+	std::lock_guard lock(_mutex);
+	// Gizmo Order: first cog-gate in the gizmos list defines the playlist; later Gates
+	// only append ids not already present (encourages a single Gate without forbidding more).
+	std::vector<std::string> unionIds;
+	std::unordered_set<std::string> seen;
+	for (const auto& g : _gizmos) {
+		if (CogRegistryJson::NormalizeGizmoType(g.typeId) != "cog-gate") {
+			continue;
+		}
+		CogJson::Value root;
+		std::string err;
+		if (!CogJson::Parse(g.settingsJson.empty() ? "{}" : g.settingsJson, root, err) || !root.IsObject()) {
+			continue;
+		}
+		CogJson::ParseContext ctx;
+		for (const auto& id : ctx.GetStringArray(root, "gearIds")) {
+			if (id.empty() || seen.count(id)) {
+				continue;
+			}
+			seen.insert(id);
+			unionIds.push_back(id);
+		}
+	}
+	// Always emit a gears array (possibly empty) so companions clear stale tiles when the
+	// playlist is emptied — TickBroadcast skips only when the JSON string itself is empty.
+	const std::string lang = _general.language.empty() ? "en-CA" : _general.language;
+	std::ostringstream o;
+	o << "{\"v\":1,\"t\":"
+	  << std::chrono::duration_cast<std::chrono::milliseconds>(
+			 std::chrono::system_clock::now().time_since_epoch())
+			 .count()
+	  << ",\"lang\":\"" << EscapeJson(lang) << "\",\"gears\":[";
+	bool first = true;
+	for (const auto& id : unionIds) {
+		const CogGear* gear = nullptr;
+		for (const auto& g : _gears) {
+			if (g.id == id) {
+				gear = &g;
+				break;
+			}
+		}
+		if (!gear) {
+			continue;
+		}
+		const CogSource* src = nullptr;
+		for (const auto& [_, s] : _sources) {
+			if (s.sourceMod == gear->sourceMod && s.varName == gear->varName) {
+				src = &s;
+				break;
+			}
+		}
+		const std::string title = ResolveGateTitle(*gear, src, _translations, lang);
+		const CogGearAppearance look = GateResolveAppearance(*gear, src);
+		std::string kind = "percent";
+		double value = src ? src->value : 0.0;
+		double maximum = src ? src->maximum : 0.0;
+		if (src) {
+			if (src->type == CogVarType::Count) {
+				kind = "count";
+			} else if (src->type == CogVarType::Timer) {
+				kind = "timer";
+			}
+			if (src->type == CogVarType::Percent || src->type == CogVarType::Timer) {
+				value = src->current;
+				maximum = src->maximum;
+			}
+		}
+		std::string icon = SampleGateIconPath(look.icon, src);
+		std::string iconRoot = "icons";
+		if (!icon.empty()) {
+			if (_importedIcons.find(icon) != _importedIcons.end()) {
+				iconRoot = "imports/icons";
+			} else {
+				const auto fold = Lower(icon);
+				for (const auto& [path, _] : _importedIcons) {
+					if (Lower(path) == fold) {
+						iconRoot = "imports/icons";
+						break;
+					}
+				}
+			}
+		}
+		std::string iconColor = SampleGateIconColor(look.iconColor, src);
+		std::string barColor = SampleGateBarColor(look.barColor, src);
+		const std::string& hideAt = look.hideAt;
+		// Match overlay paint (no group theme): empty bar → General fill; empty icon tint →
+		// General for mask icons, leave blank for GIF/WebP (native colours, like Groups).
+		if (barColor.empty()) {
+			barColor = !_general.fillColor.empty() ? _general.fillColor : "#c4a35a";
+		}
+		if (iconColor.empty() && !GateIconIsAnimated(icon)) {
+			iconColor = !_general.iconColor.empty() ? _general.iconColor : "#ffffff";
+		}
+		if (!first) {
+			o << ",";
+		}
+		first = false;
+		o << "{\"id\":\"" << EscapeJson(id) << "\",\"mod\":\"" << EscapeJson(gear->sourceMod)
+		  << "\",\"var\":\"" << EscapeJson(gear->varName) << "\",\"title\":\"" << EscapeJson(title)
+		  << "\",\"kind\":\"" << kind << "\",\"value\":" << value << ",\"maximum\":" << maximum
+		  << ",\"icon\":\"" << EscapeJson(icon) << "\",\"iconRoot\":\"" << EscapeJson(iconRoot)
+		  << "\",\"iconColor\":\"" << EscapeJson(iconColor) << "\",\"barColor\":\""
+		  << EscapeJson(barColor) << "\",\"hideAt\":\"" << EscapeJson(hideAt) << "\"}";
+	}
 	o << "]}";
 	return o.str();
 }
 
 void CogRegistry::PushToUi()
 {
+	// Gate listen is independent of Prisma view (companion page / phone clients).
+	if (!IsLoading()) {
+		CogGateServer::SyncLifecycle();
+	}
 	if (!CogUi::HasView()) {
 		return;
 	}

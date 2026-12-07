@@ -588,6 +588,7 @@
 		"Feed {num}",
 		"Shout Meter {num}",
 		"Suppressor {num}",
+		"Gate {num}",
 		"Example (Gear Updated) {num}",
 		"Example (Push Updated) {num}"
 	];
