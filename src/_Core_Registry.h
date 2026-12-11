@@ -62,8 +62,8 @@ struct CogGroupSettings
 	float gearSize = 50.0f;
 	float spacing = 25.0f;
 	std::string stack = "below";
-	/** Per-gear exemptions from useGroupColors; only `true` entries are stored. */
-	std::unordered_map<std::string, bool> exemptFromGroupColors;
+	/** Per-gear group theme mode; sparse — only "exempt" / "invert" (default "use" omitted). */
+	std::unordered_map<std::string, std::string> groupTheme;
 	/** Ordered membership; empty = no gears on this line. */
 	std::vector<std::string> gearIds;
 };

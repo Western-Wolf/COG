@@ -296,6 +296,7 @@ function makeGateGearListEditor(host, gizmo) {
 			opt.textContent = gearLabelForGate(gear.id);
 			select.appendChild(opt);
 		}
+		select.dispatchEvent(new Event("cog:options"));
 	};
 	renderRows();
 	section.appendChild(list);
@@ -327,10 +328,40 @@ function sendGateCommand(op, payload) {
 	window.cogToSKSE("gate:" + body);
 }
 
-function makeGateEndpointSection(host) {
+function fillGateEndpointBody(body) {
+	if (!body) {
+		return;
+	}
+	body.replaceChildren();
 	const st = gateStatus();
+	const line = document.createElement("p");
+	line.className = "gate-endpoint-line";
+	if (st.bound && st.pageUrl) {
+		line.textContent = st.pageUrl;
+		body.appendChild(line);
+		const ws = document.createElement("div");
+		ws.className = "gate-endpoint-ws";
+		ws.textContent = st.wsUrl || "";
+		body.appendChild(ws);
+		return;
+	}
+	if (st.error) {
+		line.classList.add("is-error");
+		line.textContent = String(st.error);
+		body.appendChild(line);
+		return;
+	}
+	line.textContent =
+		typeof t === "function"
+			? t("cog-gate-endpoint-waiting", "Server starts when a Gate exists…")
+			: "Server starts when a Gate exists…";
+	body.appendChild(line);
+}
+
+function makeGateEndpointSection(host) {
 	const section = document.createElement("div");
 	section.className = "gate-list-section";
+	section.dataset.role = "gate-endpoint";
 	const heading = document.createElement("p");
 	heading.className = "lede section-heading";
 	if (typeof setTranslatedText === "function") {
@@ -339,45 +370,19 @@ function makeGateEndpointSection(host) {
 		heading.textContent = "Local endpoint";
 	}
 	section.appendChild(heading);
-	const line = document.createElement("p");
-	line.className = "gate-endpoint-line";
-	if (st.bound && st.pageUrl) {
-		line.textContent = st.pageUrl;
-		const ws = document.createElement("div");
-		ws.className = "gate-endpoint-ws";
-		ws.textContent = st.wsUrl || "";
-		section.appendChild(line);
-		section.appendChild(ws);
-	} else if (st.error) {
-		line.classList.add("is-error");
-		line.textContent = String(st.error);
-		section.appendChild(line);
-	} else {
-		line.textContent =
-			typeof t === "function"
-				? t("cog-gate-endpoint-waiting", "Server starts when a Gate exists…")
-				: "Server starts when a Gate exists…";
-		section.appendChild(line);
-	}
+	const body = document.createElement("div");
+	body.dataset.role = "gate-endpoint-body";
+	fillGateEndpointBody(body);
+	section.appendChild(body);
 	host.appendChild(section);
 }
 
-function makeGateConnectionsSection(host) {
-	const st = gateStatus();
-	const section = document.createElement("details");
-	section.className = "accordion gate-acc";
-	section.open = true;
-	const summary = document.createElement("summary");
-	if (typeof setTranslatedText === "function") {
-		setTranslatedText(summary, "cog-gate-connections", "Connections");
-	} else {
-		summary.textContent = "Connections";
+function fillGateConnectionsList(list) {
+	if (!list) {
+		return;
 	}
-	section.appendChild(summary);
-	const body = document.createElement("div");
-	body.className = "accordion-body";
-	const list = document.createElement("div");
-	list.className = "gate-conn-list";
+	list.replaceChildren();
+	const st = gateStatus();
 	const conns = Array.isArray(st.connections) ? st.connections : [];
 	if (!conns.length) {
 		const empty = document.createElement("p");
@@ -385,6 +390,7 @@ function makeGateConnectionsSection(host) {
 		empty.textContent =
 			typeof t === "function" ? t("cog-gate-no-connections", "No clients connected.") : "No clients connected.";
 		list.appendChild(empty);
+		return;
 	}
 	for (const c of conns) {
 		const row = document.createElement("div");
@@ -415,34 +421,45 @@ function makeGateConnectionsSection(host) {
 		row.appendChild(block);
 		list.appendChild(row);
 	}
-	body.appendChild(list);
-	section.appendChild(body);
-	host.appendChild(section);
 }
 
-function makeGateBlockedSection(host) {
-	const st = gateStatus();
-	const blocked = Array.isArray(st.blocked) ? st.blocked : [];
+function makeGateConnectionsSection(host) {
 	const section = document.createElement("details");
 	section.className = "accordion gate-acc";
-	section.open = blocked.length > 0;
+	section.dataset.role = "gate-connections";
+	section.open = true;
 	const summary = document.createElement("summary");
 	if (typeof setTranslatedText === "function") {
-		setTranslatedText(summary, "cog-gate-blocked", "Blocked Connections");
+		setTranslatedText(summary, "cog-gate-connections", "Connections");
 	} else {
-		summary.textContent = "Blocked Connections";
+		summary.textContent = "Connections";
 	}
 	section.appendChild(summary);
 	const body = document.createElement("div");
 	body.className = "accordion-body";
 	const list = document.createElement("div");
 	list.className = "gate-conn-list";
+	list.dataset.role = "gate-connections-list";
+	fillGateConnectionsList(list);
+	body.appendChild(list);
+	section.appendChild(body);
+	host.appendChild(section);
+}
+
+function fillGateBlockedList(list) {
+	if (!list) {
+		return;
+	}
+	list.replaceChildren();
+	const st = gateStatus();
+	const blocked = Array.isArray(st.blocked) ? st.blocked : [];
 	if (!blocked.length) {
 		const empty = document.createElement("p");
 		empty.className = "lede";
 		empty.textContent =
 			typeof t === "function" ? t("cog-gate-no-blocked", "No blocked clients.") : "No blocked clients.";
 		list.appendChild(empty);
+		return;
 	}
 	for (const b of blocked) {
 		const row = document.createElement("div");
@@ -464,10 +481,56 @@ function makeGateBlockedSection(host) {
 		row.appendChild(unblock);
 		list.appendChild(row);
 	}
+}
+
+function makeGateBlockedSection(host) {
+	const st = gateStatus();
+	const blocked = Array.isArray(st.blocked) ? st.blocked : [];
+	const section = document.createElement("details");
+	section.className = "accordion gate-acc";
+	section.dataset.role = "gate-blocked";
+	section.open = blocked.length > 0;
+	const summary = document.createElement("summary");
+	if (typeof setTranslatedText === "function") {
+		setTranslatedText(summary, "cog-gate-blocked", "Blocked Connections");
+	} else {
+		summary.textContent = "Blocked Connections";
+	}
+	section.appendChild(summary);
+	const body = document.createElement("div");
+	body.className = "accordion-body";
+	const list = document.createElement("div");
+	list.className = "gate-conn-list";
+	list.dataset.role = "gate-blocked-list";
+	fillGateBlockedList(list);
 	body.appendChild(list);
 	section.appendChild(body);
 	host.appendChild(section);
 }
+
+/** Live-patch path: update endpoint / Connections / Blocked without rebuilding the gear list. */
+window.CogRefreshGateStatus = function CogRefreshGateStatus(host) {
+	if (!host) {
+		return;
+	}
+	fillGateEndpointBody(host.querySelector('[data-role="gate-endpoint-body"]'));
+	fillGateConnectionsList(host.querySelector('[data-role="gate-connections-list"]'));
+	const blockedAcc = host.querySelector('[data-role="gate-blocked"]');
+	const blockedList = host.querySelector('[data-role="gate-blocked-list"]');
+	const beforeOpen = blockedAcc ? !!blockedAcc.open : false;
+	const hadBlocked = blockedAcc && blockedAcc.dataset.wasPopulated === "1";
+	const blocked = Array.isArray(gateStatus().blocked) ? gateStatus().blocked : [];
+	fillGateBlockedList(blockedList);
+	if (blockedAcc) {
+		// Keep the player's open/closed choice; auto-open only when the list newly gains entries.
+		if (blocked.length > 0 && !hadBlocked) {
+			blockedAcc.open = true;
+		} else {
+			blockedAcc.open = beforeOpen;
+		}
+		blockedAcc.dataset.wasPopulated = blocked.length > 0 ? "1" : "";
+	}
+};
 
 window.CogMountGateSettings = function CogMountGateSettings(host, gid) {
 	if (!host) {
@@ -496,6 +559,14 @@ window.CogMountGateSettings = function CogMountGateSettings(host, gid) {
 	rule3.className = "editor-rule";
 	host.appendChild(rule3);
 	makeGateBlockedSection(host);
+	const blockedAcc = host.querySelector('[data-role="gate-blocked"]');
+	if (blockedAcc) {
+		const blocked = Array.isArray(gateStatus().blocked) ? gateStatus().blocked : [];
+		blockedAcc.dataset.wasPopulated = blocked.length > 0 ? "1" : "";
+	}
+	if (typeof enhanceSelects === "function") {
+		enhanceSelects(host);
+	}
 };
 
 window.CogRegisterGizmoRenderer("cog-gate", {

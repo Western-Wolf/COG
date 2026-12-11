@@ -17,7 +17,7 @@
 namespace CogRegistryJson
 {
 	// Migration Code for Transition from v1.01 or earlier to v1.1:
-	// Legacy gear-root exemptFromGroupColors moves onto the owning group's settings.exemptFromGroupColors[gearId]
+	// Legacy gear-root exemptFromGroupColors moves onto the owning group's settings.groupTheme[gearId] = "exempt"
 	// (never written on the gear again). Stashed during ParseGear; folded by MigrateLegacyGearExemptOntoGroups.
 	std::unordered_map<std::string, bool> g_pendingLegacyGearExempt;
 
@@ -203,11 +203,31 @@ namespace CogRegistryJson
 			g.settings.borderColor = ctx.GetString(*settingsBag, "borderColor");
 			// Migration Code for Transition from v1.01 or earlier to v1.1:
 			// Neutral icon colour removed — ignore legacy group.settings.neutralIconMode.
+			if (const auto* themeObj = ctx.GetObject(*settingsBag, "groupTheme")) {
+				for (const auto& [gearId, val] : themeObj->objectValue) {
+					if (gearId.empty() || !val.IsString()) {
+						continue;
+					}
+					const auto mode = Lower(val.stringValue);
+					if (mode == "exempt" || mode == "invert") {
+						g.settings.groupTheme[gearId] = mode;
+					}
+				}
+			}
+			// Migration Code for Transition from v1.11 or earlier to v1.2:
+			// Per-gear exemptFromGroupColors bool map → sparse groupTheme ("exempt" | "invert").
 			if (const auto* exemptObj = ctx.GetObject(*settingsBag, "exemptFromGroupColors")) {
+				bool migrated = false;
 				for (const auto& [gearId, val] : exemptObj->objectValue) {
 					if (val.IsBool() && val.boolValue && !gearId.empty()) {
-						g.settings.exemptFromGroupColors[gearId] = true;
+						if (!g.settings.groupTheme.contains(gearId)) {
+							g.settings.groupTheme[gearId] = "exempt";
+							migrated = true;
+						}
 					}
+				}
+				if (migrated) {
+					NoteMigration(ctx, "group settings exemptFromGroupColors → groupTheme");
 				}
 			}
 			WarnUnknownKeys(
@@ -215,8 +235,8 @@ namespace CogRegistryJson
 				*settingsBag,
 				{ "displayName", "showLabel", "showIcon", "showNumber", "showLimiter", "barTrough",
 				  "fillFromHidden", "numberFormat", "useGroupColors", "iconColor", "barColor", "borderColor",
-				  "gearSize", "spacing", "stack", "exemptFromGroupColors", "gearIds" },
-				{ "startColor", "endColor", "neutralIconMode" },
+				  "gearSize", "spacing", "stack", "groupTheme", "gearIds" },
+				{ "startColor", "endColor", "neutralIconMode", "exemptFromGroupColors" },
 				"group.settings");
 		}
 		// Migration Code for Transition from v1.01 or earlier to v1.1:
@@ -357,11 +377,11 @@ namespace CogRegistryJson
 		NoteIfHas(ctx, obj, "enabled", "ignored legacy root enabled");
 		g.locked = ctx.GetBool(obj, "locked", false);
 		// Migration Code for Transition from v1.01 or earlier to v1.1:
-		// Legacy gear-root exemptFromGroupColors moves onto the owning group's settings.exemptFromGroupColors[gearId]
+		// Legacy gear-root exemptFromGroupColors moves onto the owning group's settings.groupTheme[gearId] = "exempt"
 		// (never written on the gear again).
 		if (ctx.GetBool(obj, "exemptFromGroupColors", false) && !g.id.empty()) {
 			g_pendingLegacyGearExempt[g.id] = true;
-			NoteMigration(ctx, "root exemptFromGroupColors → group.settings.exemptFromGroupColors (pending fold)");
+			NoteMigration(ctx, "root exemptFromGroupColors → group.settings.groupTheme (pending fold)");
 		}
 		if (const auto* defaults = ctx.GetObject(obj, "defaults")) {
 			g.defaults = ParseAppearance(*defaults, ctx, "gear.defaults");
@@ -408,19 +428,19 @@ namespace CogRegistryJson
 					changed = true;
 				}
 			}
-			std::unordered_map<std::string, bool> nextExempt;
-			bool exemptChanged = false;
-			for (const auto& [id, on] : group.settings.exemptFromGroupColors) {
+			std::unordered_map<std::string, std::string> nextTheme;
+			bool themeChanged = false;
+			for (const auto& [id, mode] : group.settings.groupTheme) {
 				if (Lower(id) == Lower(oldId)) {
-					nextExempt[newId] = on;
-					exemptChanged = true;
+					nextTheme[newId] = mode;
+					themeChanged = true;
 					changed = true;
 				} else {
-					nextExempt[id] = on;
+					nextTheme[id] = mode;
 				}
 			}
-			if (exemptChanged) {
-				group.settings.exemptFromGroupColors = std::move(nextExempt);
+			if (themeChanged) {
+				group.settings.groupTheme = std::move(nextTheme);
 			}
 		}
 
@@ -463,11 +483,11 @@ namespace CogRegistryJson
 					group.settings.gearIds.end()) {
 					continue;
 				}
-				group.settings.exemptFromGroupColors[foldId] = true;
+				group.settings.groupTheme[foldId] = "exempt";
 				folded = true;
 				logger::info(
 					"COG: Migration Code for Transition from v1.01 or earlier to v1.1: "
-					"folded gear '{}' exemptFromGroupColors onto group '{}'",
+					"folded gear '{}' exemptFromGroupColors onto group '{}' groupTheme",
 					foldId,
 					group.id);
 				break;
@@ -502,19 +522,19 @@ namespace CogRegistryJson
 		w.KeyNumber("spacing", g.settings.spacing);
 		w.KeyString("stack", g.settings.stack);
 		{
-			bool anyExempt = false;
-			for (const auto& [id, on] : g.settings.exemptFromGroupColors) {
-				if (on && !id.empty()) {
-					anyExempt = true;
+			bool anyTheme = false;
+			for (const auto& [id, mode] : g.settings.groupTheme) {
+				if (!id.empty() && (mode == "exempt" || mode == "invert")) {
+					anyTheme = true;
 					break;
 				}
 			}
-			if (anyExempt) {
-				w.Key("exemptFromGroupColors");
+			if (anyTheme) {
+				w.Key("groupTheme");
 				w.BeginObject();
-				for (const auto& [id, on] : g.settings.exemptFromGroupColors) {
-					if (on && !id.empty()) {
-						w.KeyBool(id, true);
+				for (const auto& [id, mode] : g.settings.groupTheme) {
+					if (!id.empty() && (mode == "exempt" || mode == "invert")) {
+						w.KeyString(id, mode);
 					}
 				}
 				w.EndObject();

@@ -61,11 +61,11 @@
   },
   "cog-alias-index-hint": {
     "en-CA": "Known short names you can use in the Suppressor or HUD-linked Gears, with the Canonical Keys each alias resolves to.",
-    "fr-CA": "Noms courts connus que vous pouvez utiliser dans le Suppresseur ou les Engrenages liés au HUD, avec les Canonical Keys auxquelles correspond chaque alias."
+    "fr-CA": "Noms courts connus que vous pouvez utiliser dans le Suppresseur ou dans les Engrenages liés au HUD, avec les clés canoniques auxquelles correspond chaque alias."
   },
   "cog-as-alias": {
     "en-CA": "As Alias",
-    "fr-CA": "Comme alias"
+    "fr-CA": "Alias"
   },
   "cog-name": {
     "en-CA": "Name",
@@ -229,7 +229,7 @@
   },
   "cog-canonical-keys": {
     "en-CA": "Canonical Keys",
-    "fr-CA": "Canonical Keys"
+    "fr-CA": "Clés canoniques"
   },
   "cog-category": {
     "en-CA": "Category",
@@ -391,6 +391,22 @@
     "en-CA": "Exempt from group theme",
     "fr-CA": "Exempté du thème du groupe"
   },
+  "cog-gear-group-theme": {
+    "en-CA": "Group Theme",
+    "fr-CA": "Thème du groupe"
+  },
+  "cog-gear-group-theme-exempt": {
+    "en-CA": "Exempt",
+    "fr-CA": "Exempter"
+  },
+  "cog-gear-group-theme-invert": {
+    "en-CA": "Invert",
+    "fr-CA": "Inverser"
+  },
+  "cog-gear-group-theme-use": {
+    "en-CA": "Use",
+    "fr-CA": "Utiliser"
+  },
   "cog-extend-border": {
     "en-CA": "Extend Border",
     "fr-CA": "Étendre la bordure"
@@ -413,7 +429,7 @@
   },
   "cog-filter-aliases": {
     "en-CA": "Filter by alias, name, or Canonical Keys…",
-    "fr-CA": "Filtrer par alias, nom ou Canonical Keys…"
+    "fr-CA": "Filtrer par alias, nom ou clés canoniques…"
   },
   "cog-filter-by-name": {
     "en-CA": "Filter by name…",
@@ -501,7 +517,7 @@
   },
   "cog-gear-hud-suppress-tip": {
     "en-CA": "While this gear is exposed (shown on a visible group or bound to a visible gauge), soft-hide the HUD target. Use an alias (e.g. cog.casting) or a raw menu/path (e.g. HUD Menu|HUDMovieBaseInstance.Health).",
-    "fr-CA": "Tant que cet engrenage est exposé (affiché dans un groupe visible ou lié à une jauge visible), masquer en douceur la cible HUD. Utilisez un alias (p. ex. cog.casting) ou un chemin brut menu|chemin (p. ex. HUD Menu|HUDMovieBaseInstance.Health)."
+    "fr-CA": "Tant que cet engrenage est exposé (affiché dans un groupe visible ou lié à une jauge visible), masquez en douceur la cible du HUD. Utilisez un alias (p. ex. cog.casting) ou une cible brute sous la forme menu|chemin (p. ex. HUD Menu|HUDMovieBaseInstance.Health)."
   },
   "cog-gear-meta-mod": {
     "en-CA": "Mod {mod} · {name} · {meta}",
@@ -529,7 +545,7 @@
   },
   "cog-gizmo-custom-intro": {
     "en-CA": "Custom gizmo from a mod. Drag, resize, and rotate on the HUD; settings below come from the mod.",
-    "fr-CA": "Gizmo personnalisé provenant d'un mod. Glissez, redimensionnez et pivotez sur le HUD; les réglages ci-dessous viennent du mod."
+    "fr-CA": "Gizmo personnalisé provenant d'un mod. Faites-le glisser, redimensionnez-le et faites-le pivoter sur le HUD; les réglages ci-dessous proviennent du mod."
   },
   "cog-gizmo-no-custom-settings": {
     "en-CA": "No custom settings for this gizmo type.",
@@ -541,7 +557,7 @@
   },
   "cog-gizmo-visibility-tip": {
     "en-CA": "HUD: only while the vanilla Heads-Up Display is up (hidden with the HUD in menus). Menu: while menus soft-hide the HUD (inventory, map, dialogue, etc.). Both: play HUD and menus. Neither: editor preview only.",
-    "fr-CA": "HUD : uniquement tant que l'interface de jeu vanilla est affichée (masqué avec le HUD dans les menus). Menu : quand les menus masquent le HUD (inventaire, carte, dialogue, etc.). Les deux : HUD de jeu et menus. Aucun : aperçu dans l'éditeur seulement."
+    "fr-CA": "HUD : seulement lorsque le HUD d'origine est affiché (masqué avec le HUD dans les menus). Menu : lorsque les menus masquent le HUD en douceur (inventaire, carte, dialogue, etc.). Les deux : dans le HUD et les menus. Aucun des deux : aperçu dans l'éditeur seulement."
   },
   "cog-gizmos-builtin": {
     "en-CA": "COG Built In Gizmos",
@@ -584,8 +600,8 @@
     "fr-CA": "Paramètres du groupe"
   },
   "cog-group-use-colours-tip": {
-    "en-CA": "When on, gears in this group use the icon and bar colour maps below unless they are exempt. Empty stops fall back to General (GIF/WebP icons stay native when icon colour is empty).",
-    "fr-CA": "Lorsque cette option est activée, les engrenages de ce groupe utilisent les cartes de couleurs d'icône et de barre ci-dessous, sauf s'ils en sont exemptés. Les arrêts vides reprennent Général (les icônes GIF/WebP restent natives si la couleur d'icône est vide)."
+    "en-CA": "When on, gears in this group use the icon and bar colour maps below. Per-gear Group Theme can Use the maps, Exempt to the gear's own palette, or Invert the colour order (good-at-0% vs good-at-100%). Empty stops fall back to General (GIF/WebP icons stay native when icon colour is empty).",
+    "fr-CA": "Lorsque cette option est activée, les engrenages de ce groupe utilisent les cartes de couleurs d'icône et de barre ci-dessous. Pour chaque engrenage, le Thème du groupe permet d'Utiliser les cartes, d'Exempter l'engrenage (il garde sa propre palette) ou d'Inverser l'ordre des couleurs (bon à 0 % ou bon à 100 %). Les points de couleur vides reprennent ceux de Général (les icônes GIF/WebP gardent leurs couleurs d'origine si la couleur d'icône est vide)."
   },
   "cog-groups-intro": {
     "en-CA": "A group is a line that starts at X/Y. Size is the icon square, or the gear height when icons are off. Title and numbers sit away from the icon; the bar stays next to it. Stack chooses which side of the icon they sit on. Up/Down reorder the list — later groups draw on top of earlier ones.",
@@ -708,8 +724,8 @@
     "fr-CA": "Onglet Groupes"
   },
   "cog-help-groups-tab-body": {
-    "en-CA": "Create and arrange lines. Add gears, reorder them, set size/spacing/stack, Border & Text (trough, titles, numbers), and optionally Use Group Theme for icon/bar colour maps. Exempt from group theme keeps a gear on its own icon/bar palette when the group theme is on. Open a group accordion to raise that line above the editor for dragging.",
-    "fr-CA": "Créez et organisez des lignes. Ajoutez des engrenages, réordonnez-les, réglez la taille, l'espacement, l'empilement et Bordure et texte (fond de barre, titres, nombres), puis Utiliser le thème du groupe pour les cartes de couleurs d'icône et de barre. Exempté du thème du groupe permet à un engrenage de conserver sa propre palette d'icône/barre lorsque le thème du groupe est activé. Ouvrez le panneau d'un groupe pour placer sa ligne au-dessus de l'éditeur afin de la déplacer."
+    "en-CA": "Create and arrange lines. Add gears, reorder them, set size/spacing/stack, Border & Text (trough, titles, numbers), and optionally Use Group Theme for icon/bar colour maps. Per-gear Group Theme chooses Use (shared maps), Exempt (own palette), or Invert (reversed colour order for low-good vs high-good meters). Open a group accordion to raise that line above the editor for dragging.",
+    "fr-CA": "Créez et organisez des lignes. Ajoutez des engrenages, réordonnez-les, réglez la taille, l'espacement et l'empilement, configurez Bordure et texte (fond de la barre, titres, nombres) et, au besoin, activez Utiliser le thème du groupe pour les cartes de couleurs d'icône et de barre. Pour chaque engrenage, le Thème du groupe offre Utiliser (cartes partagées), Exempter (palette propre) ou Inverser (ordre des couleurs inversé pour les compteurs où le « bon » est bas ou haut). Ouvrez le panneau d'un groupe pour placer sa ligne au-dessus de l'éditeur afin de la déplacer."
   },
   "cog-help-howl-cooldown": {
     "en-CA": "Why doesn't Howl Cooldown ever show?",
@@ -1253,7 +1269,7 @@
   },
   "cog-status": {
     "en-CA": "Status",
-    "fr-CA": "Statut"
+    "fr-CA": "État"
   },
   "cog-suppressions-lede": {
     "en-CA": "Gears can be registered to suppress default HUD elements while they are displayed, so the same information is not shown twice. Certain Gizmos — especially Feed — also suppress the vanilla notices they replace. The Suppressor gizmo can Always Hide extra targets or Never Hide ones that would otherwise be soft-hidden. Never Hide always wins over hide sources; (winning) marks the primary controller among those that support the current outcome (Suppressor > other Gizmos > Gauges > Groups).",
@@ -1437,7 +1453,7 @@
   },
   "name:Activate": {
     "en-CA": "Activate",
-    "fr-CA": "Activation"
+    "fr-CA": "Activer"
   },
   "name:Active Effects": {
     "en-CA": "Active Effects",
@@ -1629,7 +1645,7 @@
   },
   "name:Stealth": {
     "en-CA": "Stealth",
-    "fr-CA": "Furtivité"
+    "fr-CA": "Discrétion"
   },
   "name:Stat": {
     "en-CA": "Stat",
@@ -1657,11 +1673,11 @@
   },
   "name:Gate": {
     "en-CA": "Gate",
-    "fr-CA": "Porte"
+    "fr-CA": "Gate"
   },
   "name:Gate {num}": {
     "en-CA": "Gate {num}",
-    "fr-CA": "Porte {num}"
+    "fr-CA": "Gate {num}"
   },
   "name:Survival": {
     "en-CA": "Survival",

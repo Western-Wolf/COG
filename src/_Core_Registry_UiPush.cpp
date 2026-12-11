@@ -878,6 +878,7 @@ std::string CogRegistry::BuildGateGearFrameJson()
 		std::string kind = "percent";
 		double value = src ? src->value : 0.0;
 		double maximum = src ? src->maximum : 0.0;
+		double capacity = maximum;
 		if (src) {
 			if (src->type == CogVarType::Count) {
 				kind = "count";
@@ -887,6 +888,10 @@ std::string CogRegistry::BuildGateGearFrameJson()
 			if (src->type == CogVarType::Percent || src->type == CogVarType::Timer) {
 				value = src->current;
 				maximum = src->maximum;
+				capacity = src->capacity > 0.0 ? src->capacity : src->maximum;
+				if (capacity < maximum) {
+					capacity = maximum;
+				}
 			}
 		}
 		std::string icon = SampleGateIconPath(look.icon, src);
@@ -922,9 +927,10 @@ std::string CogRegistry::BuildGateGearFrameJson()
 		o << "{\"id\":\"" << EscapeJson(id) << "\",\"mod\":\"" << EscapeJson(gear->sourceMod)
 		  << "\",\"var\":\"" << EscapeJson(gear->varName) << "\",\"title\":\"" << EscapeJson(title)
 		  << "\",\"kind\":\"" << kind << "\",\"value\":" << value << ",\"maximum\":" << maximum
-		  << ",\"icon\":\"" << EscapeJson(icon) << "\",\"iconRoot\":\"" << EscapeJson(iconRoot)
-		  << "\",\"iconColor\":\"" << EscapeJson(iconColor) << "\",\"barColor\":\""
-		  << EscapeJson(barColor) << "\",\"hideAt\":\"" << EscapeJson(hideAt) << "\"}";
+		  << ",\"capacity\":" << capacity << ",\"icon\":\"" << EscapeJson(icon)
+		  << "\",\"iconRoot\":\"" << EscapeJson(iconRoot) << "\",\"iconColor\":\""
+		  << EscapeJson(iconColor) << "\",\"barColor\":\"" << EscapeJson(barColor)
+		  << "\",\"hideAt\":\"" << EscapeJson(hideAt) << "\"}";
 	}
 	o << "]}";
 	return o.str();
@@ -932,10 +938,9 @@ std::string CogRegistry::BuildGateGearFrameJson()
 
 void CogRegistry::PushToUi()
 {
-	// Gate listen is independent of Prisma view (companion page / phone clients).
-	if (!IsLoading()) {
-		CogGateServer::SyncLifecycle();
-	}
+	// Gate listen is independent of Prisma view / load gate — start as soon as a Gate exists
+	// (including while the COG editor is open and the game is paused).
+	CogGateServer::SyncLifecycle();
 	if (!CogUi::HasView()) {
 		return;
 	}

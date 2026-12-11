@@ -105,7 +105,7 @@
   },
   "cog-feed-inventory-hide-note": {
     "en-CA": "When enabled, this section tracks inventory changes, soft-hides cog.inventory (TrueHUD Recent Loot), and diverts inventory-style notifications from cog.notifications.",
-    "fr-CA": "Lorsque cette section est activée, elle suit les changements d'inventaire, masque en douceur cog.inventory (TrueHUD Recent Loot), et détourne les notifications de type inventaire de cog.notifications."
+    "fr-CA": "Lorsque cette section est activée, elle suit les changements d'inventaire, masque en douceur cog.inventory (TrueHUD Recent Loot) et détourne de cog.notifications les notifications de type inventaire."
   },
   "cog-feed-level-progress": {
     "en-CA": "Level Progress",
@@ -121,7 +121,7 @@
   },
   "cog-feed-location-hide-note-both": {
     "en-CA": "When enabled, this section hides cog.currentLocation and diverts location discovery from cog.questUpdates.",
-    "fr-CA": "Lorsque cette section est activée, elle masque cog.currentLocation et détourne la découverte de lieux de cog.questUpdates."
+    "fr-CA": "Lorsque cette section est activée, elle masque cog.currentLocation et détourne de cog.questUpdates les découvertes de lieux."
   },
   "cog-feed-location-hide-note-current": {
     "en-CA": "When enabled, this section hides cog.currentLocation.",
@@ -129,7 +129,7 @@
   },
   "cog-feed-location-hide-note-discovery": {
     "en-CA": "When enabled, this section diverts location discovery from cog.questUpdates.",
-    "fr-CA": "Lorsque cette section est activée, elle détourne la découverte de lieux de cog.questUpdates."
+    "fr-CA": "Lorsque cette section est activée, elle détourne de cog.questUpdates les découvertes de lieux."
   },
   "cog-feed-max": {
     "en-CA": "Max",
@@ -169,7 +169,7 @@
   },
   "cog-feed-progress-bar-hint": {
     "en-CA": "Shared fill, width, number format, and timer window for Active Effects and Skills Level Progress. Dark/Light blend the line’s text colour 50/50 with black or white.",
-    "fr-CA": "Remplissage, largeur, format numérique et fenêtre de minuterie partagés pour les effets actifs et la progression de niveau. Foncé/Clair mélange la couleur du texte à 50/50 avec le noir ou le blanc."
+    "fr-CA": "Remplissage, largeur, format numérique et fenêtre de minuterie partagés pour les effets actifs et la progression de niveau. Foncé et Clair mélangent à parts égales la couleur du texte de la ligne avec du noir ou du blanc."
   },
   "cog-feed-section-hides": {
     "en-CA": "When enabled, this section hides {targets}.",
@@ -197,7 +197,7 @@
   },
   "cog-feed-skills-hide-note": {
     "en-CA": "When enabled, this section diverts skill-up and level-up banners from cog.questUpdates (quest updates share that clip and stay visible). Skill Progress and Level Progress only control what appears in this Feed. Level Up Menu is never blocked.",
-    "fr-CA": "Lorsque cette section est activée, elle détourne les bandeaux de montée de compétence et de niveau de cog.questUpdates (les mises à jour de quête partagent ce clip et restent visibles). Progression de compétence et Progression de niveau ne contrôlent que ce qui s'affiche dans ce Feed. Le menu de montée de niveau n'est jamais bloqué."
+    "fr-CA": "Lorsque cette section est activée, elle détourne de cog.questUpdates les bandeaux de montée de compétence et de niveau (les mises à jour de quête partagent ce clip et restent visibles). Progression de compétence et Progression de niveau ne contrôlent que ce qui s'affiche dans ce Flux. Le menu de montée de niveau n'est jamais bloqué."
   },
   "cog-feed-quest-objectives": {
     "en-CA": "Quest Objectives",
@@ -205,7 +205,7 @@
   },
   "cog-feed-quest-status": {
     "en-CA": "Quest Status",
-    "fr-CA": "Statut de quête"
+    "fr-CA": "État de la quête"
   },
   "cog-feed-quests": {
     "en-CA": "Quests",
@@ -213,7 +213,7 @@
   },
   "cog-feed-quests-hide-note": {
     "en-CA": "When enabled, Quest Status and Quest Objectives each divert their banners from cog.questUpdates (shared with skill-ups; no soft-hide). Unticked options leave those banners on the vanilla HUD.",
-    "fr-CA": "Lorsque cette section est activée, Statut de quête et Objectifs de quête détournent chacun leurs bandeaux de cog.questUpdates (partagé avec les montées de compétence; pas de masquage). Les options décochées laissent ces bandeaux sur le HUD vanilla."
+    "fr-CA": "Lorsque cette section est activée, État de quête et Objectifs de quête détournent chacun leurs bandeaux de cog.questUpdates (partagé avec les montées de compétence; pas de masquage en douceur). Les options décochées laissent ces bandeaux sur le HUD vanilla."
   },
   "cog-feed-sources": {
     "en-CA": "Sources",

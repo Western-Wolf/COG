@@ -430,7 +430,7 @@ function patchGaugeFrameLive(el, gauge, src, gear) {
 		}
 	}
 	for (const value of host.querySelectorAll(".gear-value")) {
-		value.textContent = formatValue(src, showTotal);
+		value.textContent = formatValue(src, showTotal, gaugeSettings(gauge).showLimiter === true);
 	}
 	const icon = host.querySelector(".gauge-frame-gear-icon");
 	if (icon) {
@@ -611,7 +611,7 @@ function paintGaugeFrameGear(el, gauge, src, gear, inset) {
 			if (showValue) {
 				const value = document.createElement("div");
 				value.className = "gear-value";
-				value.textContent = formatValue(src, showTotal);
+				value.textContent = formatValue(src, showTotal, style.showLimiter === true);
 				bar.appendChild(value);
 			}
 			numberBlock.appendChild(bar);
@@ -623,7 +623,7 @@ function paintGaugeFrameGear(el, gauge, src, gear, inset) {
 		} else if (showValue) {
 			const value = document.createElement("div");
 			value.className = "gear-value";
-			value.textContent = formatValue(src, showTotal);
+			value.textContent = formatValue(src, showTotal, style.showLimiter === true);
 			numberBlock.appendChild(value);
 		}
 		slots.push(numberBlock);

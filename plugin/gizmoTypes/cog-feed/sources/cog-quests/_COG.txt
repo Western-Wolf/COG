@@ -28,9 +28,9 @@ questtype equals `mainquest` = Animals/dragon-head.svg
 questtype equals `civilwar` = Weapons/shield-round.svg
 questtype equals `dlc01_vampire` = Vampire/fangs.svg
 questtype equals `dlc02_dragonborn` = Animals/dragon.svg
-questtype equals `sidequest` = Map Markers/quest.svg
-questtype equals `miscellaneous` = Map Markers/quest.svg
-questtype equals `none` = Map Markers/quest.svg
+questtype equals `sidequest` = Map/Markers/questmarker.svg
+questtype equals `miscellaneous` = Map/Markers/questmarker.svg
+questtype equals `none` = Map/Markers/questmarker.svg
 
 # --- status (quest/objective status EXAMPLES) ---
 # queststatus equals `failed` = Survival/heart-broken.svg

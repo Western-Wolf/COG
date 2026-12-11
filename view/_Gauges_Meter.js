@@ -214,11 +214,12 @@ function formatGaugeCountValue(gauge, src) {
 	if (!src) {
 		return "";
 	}
+	const showLimiter = gaugeSettings(gauge).showLimiter === true;
 	const asPercent = !!gaugeSettings(gauge).numberAsPercent;
 	if (asPercent && (src.type === "percent" || src.type === "timer")) {
-		return formatValue(src, false);
+		return formatValue(src, false, showLimiter);
 	}
-	return formatValue(src, true);
+	return formatValue(src, true, showLimiter);
 }
 
 function gaugeCountPaint(gauge, src, gear) {

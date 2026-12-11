@@ -213,7 +213,7 @@ namespace
 		for (auto& group : groups) {
 			auto& ids = group.settings.gearIds;
 			ids.erase(std::remove(ids.begin(), ids.end(), gearId), ids.end());
-			group.settings.exemptFromGroupColors.erase(gearId);
+			group.settings.groupTheme.erase(gearId);
 		}
 	}
 

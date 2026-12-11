@@ -212,6 +212,16 @@ function formatColorRamp(stops) {
 	return JSON.stringify(list.map((s) => ({ pct: s.pct, color: s.color })));
 }
 
+/** Reverse colour sequence; keep each stop's pct. Single-stop / empty unchanged. */
+function invertColorRamp(raw) {
+	const stops = parseColorRamp(raw);
+	if (stops.length < 2) {
+		return formatColorRamp(stops);
+	}
+	const colors = stops.map((s) => s.color).reverse();
+	return formatColorRamp(stops.map((s, i) => ({ pct: s.pct, color: colors[i] })));
+}
+
 /** Normalize wire value (hex, array, or legacy start/end) → hex or JSON string.
  * Migration Code for Transition from v1.01 or earlier to v1.1: legacyStart/legacyEnd fill empty iconColor. */
 function normalizeColorRampValue(raw, legacyStart, legacyEnd) {

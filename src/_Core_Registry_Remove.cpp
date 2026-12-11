@@ -163,7 +163,7 @@ namespace
 		for (auto& group : groups) {
 			auto& ids = group.settings.gearIds;
 			ids.erase(std::remove(ids.begin(), ids.end(), gearId), ids.end());
-			group.settings.exemptFromGroupColors.erase(gearId);
+			group.settings.groupTheme.erase(gearId);
 		}
 	}
 
@@ -341,10 +341,10 @@ void CogRegistry::ReconcileGroupMembership()
 		}
 		group.settings.gearIds = std::move(kept);
 		std::unordered_set<std::string> memberIds(group.settings.gearIds.begin(), group.settings.gearIds.end());
-		for (auto it = group.settings.exemptFromGroupColors.begin();
-			 it != group.settings.exemptFromGroupColors.end();) {
-			if (!memberIds.contains(it->first) || !it->second) {
-				it = group.settings.exemptFromGroupColors.erase(it);
+		for (auto it = group.settings.groupTheme.begin(); it != group.settings.groupTheme.end();) {
+			const auto& mode = it->second;
+			if (!memberIds.contains(it->first) || (mode != "exempt" && mode != "invert")) {
+				it = group.settings.groupTheme.erase(it);
 			} else {
 				++it;
 			}

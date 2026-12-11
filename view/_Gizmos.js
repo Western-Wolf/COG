@@ -106,7 +106,13 @@ function placeNewGizmo(gizmo) {
 	ensureGizmo(gizmo);
 	snapshot.gizmos.push(gizmo);
 	selectEditorItem("gizmo", gizmo.id);
-	scheduleSave();
+	// Gate listen starts from C++ SyncLifecycle on state save — flush immediately so the
+	// companion can bind while the editor is still open. Other types keep the short debounce.
+	const gatePlace =
+		typeof normalizeGizmoType === "function"
+			? normalizeGizmoType(gizmo.typeId) === "cog-gate"
+			: String(gizmo.typeId || "") === "cog-gate";
+	scheduleSave(gatePlace);
 	renderGears();
 	renderEditor();
 	return gizmo;

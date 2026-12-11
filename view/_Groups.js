@@ -26,45 +26,60 @@ function defaultGroupSettings() {
 		gearSize: DEFAULT_GEAR_SIZE,
 		spacing: DEFAULT_SPACING,
 		stack: "below",
-		exemptFromGroupColors: {},
+		groupTheme: {},
 		gearIds: []
 	};
 }
 
-function normalizeExemptFromGroupColors(raw) {
+/** Sparse map: only "exempt" / "invert"; missing id or "use" → Use. */
+function normalizeGroupTheme(raw) {
 	const out = {};
 	if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
 		return out;
 	}
 	for (const [id, v] of Object.entries(raw)) {
-		if (v === true && id) {
-			out[id] = true;
+		if (!id) {
+			continue;
+		}
+		const mode = String(v || "")
+			.trim()
+			.toLowerCase();
+		if (mode === "exempt" || mode === "invert") {
+			out[id] = mode;
 		}
 	}
 	return out;
 }
 
-function gearExemptFromGroupColors(group, gearId) {
+/** @returns {"use"|"exempt"|"invert"} */
+function gearGroupThemeMode(group, gearId) {
 	if (!group || !gearId) {
-		return false;
+		return "use";
 	}
-	const map = ensureGroupSettings(group).exemptFromGroupColors;
-	return !!(map && map[gearId] === true);
+	const map = ensureGroupSettings(group).groupTheme;
+	const mode = map && map[gearId];
+	if (mode === "exempt" || mode === "invert") {
+		return mode;
+	}
+	return "use";
 }
 
-function setGearExemptFromGroupColors(group, gearId, exempt) {
+function setGearGroupThemeMode(group, gearId, mode) {
 	if (!group || !gearId) {
 		return;
 	}
 	ensureGroupLine(group);
 	const settings = ensureGroupSettings(group);
-	const map = normalizeExemptFromGroupColors(settings.exemptFromGroupColors);
-	if (exempt) {
-		map[gearId] = true;
+	const map = normalizeGroupTheme(settings.groupTheme);
+	const next = String(mode || "use")
+		.trim()
+		.toLowerCase();
+	if (next === "exempt" || next === "invert") {
+		map[gearId] = next;
 	} else {
 		delete map[gearId];
 	}
-	settings.exemptFromGroupColors = map;
+	settings.groupTheme = map;
 }
 
 /** Group line / title keys nested under settings (also accepted flat on patch). */
@@ -143,7 +158,7 @@ function ensureGroupSettings(group) {
 		"gearSize",
 		"spacing",
 		"stack",
-		"exemptFromGroupColors",
+		"groupTheme",
 		"gearIds"
 	]);
 	stripUnknownKeys(bag, knownSettings, "group.settings", {
@@ -211,7 +226,7 @@ function ensureGroupSettings(group) {
 	}
 	delete group.gearIds;
 	// Migration Code for Transition from v1.01 or earlier to v1.1:
-	// Builtin Vampiric Hunger gear id COG_Builtin_Bloodlust → COG_Builtin_VampiricHunger in gearIds / exempt.
+	// Builtin Vampiric Hunger gear id COG_Builtin_Bloodlust → COG_Builtin_VampiricHunger in gearIds / groupTheme.
 	const oldBloodlustId =
 		typeof gearIdFor === "function" ? gearIdFor("COG.Builtin", "Bloodlust") : "COG_Builtin_Bloodlust";
 	const newVampiricId =
@@ -224,18 +239,32 @@ function ensureGroupSettings(group) {
 		}
 		return id;
 	});
-	let exempt = normalizeExemptFromGroupColors(bag.exemptFromGroupColors);
-	if (exempt && typeof exempt === "object") {
-		const next = {};
-		for (const [id, on] of Object.entries(exempt)) {
-			if (String(id || "").toLowerCase() === oldBloodlustId.toLowerCase()) {
-				next[newVampiricId] = on;
-				remappedBloodlust = true;
-			} else {
-				next[id] = on;
+	// Migration Code for Transition from v1.11 or earlier to v1.2:
+	// Per-gear exemptFromGroupColors bool map → sparse groupTheme ("exempt" | "invert").
+	let groupTheme = normalizeGroupTheme(bag.groupTheme);
+	if (Object.prototype.hasOwnProperty.call(bag, "exemptFromGroupColors")) {
+		const legacy = bag.exemptFromGroupColors;
+		if (legacy && typeof legacy === "object" && !Array.isArray(legacy)) {
+			for (const [id, on] of Object.entries(legacy)) {
+				if (on === true && id && !groupTheme[id]) {
+					groupTheme[id] = "exempt";
+				}
 			}
 		}
-		exempt = next;
+		delete bag.exemptFromGroupColors;
+		noteMigration(`group ${gid} exemptFromGroupColors → groupTheme`);
+	}
+	{
+		const next = {};
+		for (const [id, mode] of Object.entries(groupTheme)) {
+			if (String(id || "").toLowerCase() === oldBloodlustId.toLowerCase()) {
+				next[newVampiricId] = mode;
+				remappedBloodlust = true;
+			} else {
+				next[id] = mode;
+			}
+		}
+		groupTheme = next;
 	}
 	if (remappedBloodlust) {
 		noteMigration(`group ${gid} COG_Builtin_Bloodlust → COG_Builtin_VampiricHunger`);
@@ -256,7 +285,7 @@ function ensureGroupSettings(group) {
 		gearSize: gearSizeRaw,
 		spacing: spacingRaw,
 		stack: stackRaw,
-		exemptFromGroupColors: exempt,
+		groupTheme,
 		gearIds
 	};
 	return group.settings;
@@ -322,7 +351,7 @@ function removeGearFromAllGroups(gearId) {
 		ensureGroupLine(group);
 		const settings = ensureGroupSettings(group);
 		settings.gearIds = settings.gearIds.filter((id) => id !== gearId);
-		const map = settings.exemptFromGroupColors;
+		const map = settings.groupTheme;
 		if (map && Object.prototype.hasOwnProperty.call(map, gearId)) {
 			delete map[gearId];
 		}
@@ -364,7 +393,7 @@ function pruneGroupMembership() {
 			return true;
 		});
 		const members = new Set(settings.gearIds);
-		const map = settings.exemptFromGroupColors;
+		const map = settings.groupTheme;
 		for (const id of Object.keys(map || {})) {
 			if (!members.has(id)) {
 				delete map[id];
@@ -404,7 +433,7 @@ function normalizeGroupsSnapshot() {
 	}
 	pruneGroupMembership();
 	// Migration Code for Transition from v1.01 or earlier to v1.1:
-	// Legacy gear-root exemptFromGroupColors moves onto the owning group's settings.exemptFromGroupColors[gearId]
+	// Legacy gear-root exemptFromGroupColors moves onto the owning group's settings.groupTheme[gearId]
 	// (never written on the gear again). Legacy gear-root enabled is ignored.
 	for (const gear of snapshot.gears || []) {
 		const gearLabel = (gear && (gear.id || gear.varName)) || "?";
@@ -421,8 +450,8 @@ function normalizeGroupsSnapshot() {
 		const gid = groupIdForGear(gear);
 		const group = gid ? groupFor(gid) : null;
 		if (group) {
-			setGearExemptFromGroupColors(group, gear.id, true);
-			noteMigration(`gear ${gearLabel} exemptFromGroupColors → group ${group.id}`);
+			setGearGroupThemeMode(group, gear.id, "exempt");
+			noteMigration(`gear ${gearLabel} exemptFromGroupColors → group ${group.id} groupTheme`);
 		}
 		delete gear.exemptFromGroupColors;
 	}
@@ -1316,7 +1345,7 @@ function renderGroups(body) {
 		if (useColorsRow) {
 			useColorsRow.appendChild(
 				makeInfoTip(
-					"When on, gears in this group use the icon and bar colour maps below unless they are exempt. Empty stops fall back to General (GIF/WebP icons stay native when icon colour is empty).",
+					"When on, gears in this group use the icon and bar colour maps below. Per-gear Group Theme can Use the maps, Exempt to the gear's own palette, or Invert the colour order (good-at-0% vs good-at-100%). Empty stops fall back to General (GIF/WebP icons stay native when icon colour is empty).",
 					"cog-group-use-colours-tip"
 				)
 			);
@@ -1463,27 +1492,45 @@ function renderGroups(body) {
 					<strong></strong>
 					<div class="meta"></div>
 				</div>
-				<label class="check-row compact gear-exempt"><input type="checkbox" data-role="exempt"> <span>Exempt from group theme</span></label>
+				<label class="pos-field compact gear-group-theme">
+					<span>Group Theme</span>
+					<select data-role="groupTheme">
+						<option value="use">Use</option>
+						<option value="exempt">Exempt</option>
+						<option value="invert">Invert</option>
+					</select>
+				</label>
 				<button type="button" class="tiny" data-role="up">Up</button>
 				<button type="button" class="tiny" data-role="down">Down</button>
 				<button type="button" class="tiny" data-role="remove">Remove</button>`;
 			row.querySelector("strong").textContent = sourceTitle(src, gear.varName, gear);
 			row.querySelector(".meta").textContent = sourceMeta(src);
-			const exemptBox = row.querySelector('[data-role="exempt"]');
-			const exemptSpan = row.querySelector(".gear-exempt > span");
+			const themeLabel = row.querySelector(".gear-group-theme > span");
+			const themeSel = row.querySelector('[data-role="groupTheme"]');
 			if (typeof setTranslatedText === "function") {
-				setTranslatedText(exemptSpan, "cog-exempt-from-group-colours", "Exempt from group theme");
+				setTranslatedText(themeLabel, "cog-gear-group-theme", "Group Theme");
+				setTranslatedText(themeSel.querySelector('option[value="use"]'), "cog-gear-group-theme-use", "Use");
+				setTranslatedText(
+					themeSel.querySelector('option[value="exempt"]'),
+					"cog-gear-group-theme-exempt",
+					"Exempt"
+				);
+				setTranslatedText(
+					themeSel.querySelector('option[value="invert"]'),
+					"cog-gear-group-theme-invert",
+					"Invert"
+				);
 				setTranslatedText(row.querySelector('[data-role="up"]'), "cog-up", "Up");
 				setTranslatedText(row.querySelector('[data-role="down"]'), "cog-down", "Down");
 				setTranslatedText(row.querySelector('[data-role="remove"]'), "cog-remove", "Remove");
 			}
-			exemptBox.checked = gearExemptFromGroupColors(group, gear.id);
-			exemptBox.disabled = !style.useGroupColors;
-			exemptBox.addEventListener("change", () => {
+			themeSel.value = gearGroupThemeMode(group, gear.id);
+			themeSel.disabled = !style.useGroupColors;
+			themeSel.addEventListener("change", () => {
 				const liveGroup = groupFor(group.id) || group;
-				setGearExemptFromGroupColors(liveGroup, gear.id, exemptBox.checked);
+				setGearGroupThemeMode(liveGroup, gear.id, themeSel.value);
 				patchGroup(group.id, {
-					settings: { exemptFromGroupColors: { ...ensureGroupSettings(liveGroup).exemptFromGroupColors } }
+					settings: { groupTheme: { ...ensureGroupSettings(liveGroup).groupTheme } }
 				});
 			});
 			row.querySelector('[data-role="up"]').disabled = index === 0;
@@ -1493,6 +1540,9 @@ function renderGroups(body) {
 			row.querySelector('[data-role="remove"]').addEventListener("click", () => removeGear(gear.id));
 			list.appendChild(row);
 		});
+		if (typeof enhanceSelects === "function") {
+			enhanceSelects(list);
+		}
 		bindGroupPicker(details, group.id);
 		body.appendChild(details);
 	}

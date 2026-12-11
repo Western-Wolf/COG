@@ -393,13 +393,13 @@ window.applyLivePatch = (jsonStr) => {
 			} catch (_) {
 				gateChanged = true;
 			}
-			if (gateChanged && typeof window.CogMountGateSettings === "function") {
+			if (gateChanged && typeof window.CogRefreshGateStatus === "function") {
 				const host = document.querySelector(
 					'.gizmo-html-settings[data-gizmo-type="cog-gate"] [data-cog-mount="gate-settings"]'
 				);
-				const root = host && host.closest(".gizmo-html-settings");
-				if (host && root && root.dataset.gizmoId) {
-					window.CogMountGateSettings(host, root.dataset.gizmoId);
+				if (host) {
+					// In-place endpoint / Connections / Blocked only — do not remount the gear list.
+					window.CogRefreshGateStatus(host);
 				}
 			}
 		}

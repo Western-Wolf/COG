@@ -111,7 +111,7 @@ function applyLivePercentToHud(incoming) {
 				style.showNumber !== false && usesRatio(src) && numberFormatShowsTotal(style.numberFormat);
 			const chrome = sourceBorderColor(src, gear, group);
 			for (const value of el.querySelectorAll(".gear-value")) {
-				value.textContent = formatValue(src, showTotal);
+				value.textContent = formatValue(src, showTotal, style.showLimiter === true);
 				value.style.color = chrome;
 			}
 			for (const label of el.querySelectorAll(".gear-label")) {
@@ -199,7 +199,7 @@ function applyLivePatchToHud() {
 				style.showNumber !== false && usesRatio(src) && numberFormatShowsTotal(style.numberFormat);
 			const chrome = sourceBorderColor(src, gear, group);
 			for (const value of el.querySelectorAll(".gear-value")) {
-				value.textContent = formatValue(src, showTotal);
+				value.textContent = formatValue(src, showTotal, style.showLimiter === true);
 				value.style.color = chrome;
 			}
 			for (const label of el.querySelectorAll(".gear-label")) {
@@ -353,17 +353,31 @@ function gearBySource(sourceMod, varName) {
 	);
 }
 
-function formatValue(src, asTotal) {
+/**
+ * Display number for a source.
+ * @param {*} src
+ * @param {boolean} asTotal cur/max (or clock) instead of percent
+ * @param {boolean} [showLimiter] when true, current/max totals use capacity (unimpaired). Percent
+ *   always stays max-based so 100% means full of what's available (matches Hide When %).
+ */
+function formatValue(src, asTotal, showLimiter) {
 	if (!src) {
 		return "—";
 	}
+	const useCap = showLimiter === true;
 	if (src.type === "percent") {
+		const max = Number(src.maximum);
+		const cur = Number.isFinite(Number(src.current))
+			? Number(src.current)
+			: Number.isFinite(max) && max > 0
+				? ((Number(src.value) || 0) / 100) * max
+				: 0;
 		if (asTotal) {
-			const max = Number(src.maximum);
-			if (Number.isFinite(max) && max > 0) {
-				const cur = Number.isFinite(Number(src.current)) ? Number(src.current) : (Number(src.value) || 0) / 100 * max;
-				return `${Math.round(cur)}/${Math.round(max)}`;
+			const denom = useCap ? sourceCapacity(src) : max;
+			if (Number.isFinite(denom) && denom > 0) {
+				return `${Math.round(cur)}/${Math.round(denom)}`;
 			}
+			return "—";
 		}
 		return `${Math.round(src.value)}%`;
 	}
@@ -636,7 +650,7 @@ function buildGearEl(groupId, gear, src, style, stack, preview, group) {
 			if (showValue) {
 				const value = document.createElement("div");
 				value.className = "gear-value";
-				value.textContent = formatValue(src, showTotal);
+				value.textContent = formatValue(src, showTotal, style.showLimiter === true);
 				value.style.color = chrome;
 				bar.appendChild(value);
 			}
@@ -644,7 +658,7 @@ function buildGearEl(groupId, gear, src, style, stack, preview, group) {
 		} else if (showValue) {
 			const value = document.createElement("div");
 			value.className = "gear-value";
-			value.textContent = formatValue(src, showTotal);
+			value.textContent = formatValue(src, showTotal, style.showLimiter === true);
 			value.style.color = chrome;
 			copy.appendChild(value);
 		}
@@ -812,7 +826,7 @@ function renderGears() {
 			applyIconPaint(el, item.src, item.gear, group);
 			const chrome = sourceBorderColor(item.src, item.gear, group);
 			for (const value of el.querySelectorAll(".gear-value")) {
-				value.textContent = formatValue(item.src, showTotal);
+				value.textContent = formatValue(item.src, showTotal, style.showLimiter === true);
 				value.style.color = chrome;
 			}
 			for (const label of el.querySelectorAll(".gear-label")) {

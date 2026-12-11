@@ -1,7 +1,7 @@
 {
   "cog-gate-lede": {
     "en-CA": "Editor marker only (always hidden in-game). Placing a Gate starts the localhost export server; gears listed here (unioned across all Gates) are broadcast to approved clients. Use Suppress HUD per Gate if you want soft-hide only from some playlists.",
-    "fr-CA": "Repère d'éditeur seulement (toujours masqué en jeu). Placer une Gate démarre le serveur d'export local; les engrenages listés ici (union de toutes les Gates) sont diffusés aux clients approuvés. Utilisez Masquer le HUD par Gate pour n'appliquer le soft-hide qu'à certaines listes."
+    "fr-CA": "Repère visible dans l'éditeur seulement (toujours masqué en jeu). Placer une Gate démarre le serveur d'export sur l'hôte local; les engrenages indiqués ici (réunis pour toutes les Gates) sont diffusés aux clients approuvés. Utilisez Masquer le HUD pour chaque Gate si vous voulez que le HUD ne soit masqué en douceur que pour certaines listes de lecture."
   },
   "cog-gate-suppress-hud": {
     "en-CA": "Suppress HUD",
@@ -9,7 +9,7 @@
   },
   "cog-gate-suppress-hud-hint": {
     "en-CA": "When on, playlist gears with HUD Suppression On soft-hide their linked HUD while this Gate exists. Off = export only for this Gate. Multiple Gates: only instances with this on contribute suppressions.",
-    "fr-CA": "Activé : les engrenages de la liste avec Masquer le doublon masquent leur HUD lié tant que cette Gate existe. Désactivé : export seulement pour cette Gate. Plusieurs Gates : seules les instances activées contribuent aux suppressions."
+    "fr-CA": "Lorsque cette option est activée, les engrenages de la liste de lecture dont Suppression HUD est activée masquent en douceur leur élément HUD lié tant que cette Gate existe. Lorsqu'elle est désactivée, cette Gate sert uniquement à l'exportation. Avec plusieurs Gates, seules celles où cette option est activée contribuent aux suppressions."
   },
   "cog-gate-gears": {
     "en-CA": "Gears",
@@ -17,7 +17,7 @@
   },
   "cog-gate-gears-hint": {
     "en-CA": "Gears on any Gate are unioned and broadcast to localhost clients. Order here is Gizmo Order on the page. With multiple Gates, the first Gate’s list wins, then unique gears from later Gates append. Same gear on multiple Gates is sent once.",
-    "fr-CA": "Les engrenages de toute Gate sont unifiés et diffusés aux clients locaux. L’ordre ici est l’ordre Gizmo sur la page. Avec plusieurs Gates, la liste de la première Gate a priorité, puis les engrenages uniques des Gates suivantes s’ajoutent. Le même engrenage sur plusieurs Gates n’est envoyé qu’une fois."
+    "fr-CA": "Les engrenages de toutes les Gates sont regroupés et diffusés aux clients de l'hôte local. L'ordre affiché ici correspond à l'ordre des Gizmos sur la page. Avec plusieurs Gates, la liste de la première Gate est prioritaire, puis les engrenages uniques des Gates suivantes sont ajoutés. Un engrenage présent sur plusieurs Gates n'est envoyé qu'une seule fois."
   },
   "cog-gate-pick-gear": {
     "en-CA": "Add a gear…",

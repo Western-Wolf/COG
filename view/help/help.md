@@ -53,7 +53,7 @@ Only Totem of Brotherhood's pack howl has a real cooldown (60 seconds). That tot
 
 +++ Groups tab #cog-help-groups-tab
 
-Create and arrange lines. Add gears, reorder them, set size/spacing/stack, Border & Text (trough, titles, numbers), and optionally Use Group Theme for icon/bar colour maps. Exempt from group theme keeps a gear on its own icon/bar palette when the group theme is on. Open a group accordion to raise that line above the editor for dragging.
+Create and arrange lines. Add gears, reorder them, set size/spacing/stack, Border & Text (trough, titles, numbers), and optionally Use Group Theme for icon/bar colour maps. Per-gear Group Theme chooses Use (shared maps), Exempt (own palette), or Invert (reversed colour order for low-good vs high-good meters). Open a group accordion to raise that line above the editor for dragging.
  +++
 
 +++ What does Fill from Hidden do? #cog-help-fill-from-hidden

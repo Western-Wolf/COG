@@ -1172,7 +1172,7 @@ bool CogRegistry::ApplyStateJson(const std::string& json)
 	// Builtin Vampiric Hunger Bloodlust → VampiricHunger (gears, groups, gauges, seen).
 	MigrateBuiltinBloodlustToVampiricHunger(_gears, _groups, _gauges, _seenSources);
 	// Migration Code for Transition from v1.01 or earlier to v1.1:
-	// Legacy gear-root exemptFromGroupColors → group.settings.exemptFromGroupColors[gearId].
+	// Legacy gear-root exemptFromGroupColors → group.settings.groupTheme[gearId] = "exempt".
 	MigrateLegacyGearExemptOntoGroups(_groups);
 
 	RememberGearKeysUnlocked();
@@ -1318,7 +1318,7 @@ void CogRegistry::LoadConfig()
 			repaired = true;
 		}
 		// Migration Code for Transition from v1.01 or earlier to v1.1:
-		// Legacy gear-root exemptFromGroupColors → group.settings.exemptFromGroupColors[gearId].
+		// Legacy gear-root exemptFromGroupColors → group.settings.groupTheme[gearId] = "exempt".
 		if (MigrateLegacyGearExemptOntoGroups(_groups)) {
 			repaired = true;
 		}
@@ -1382,6 +1382,7 @@ bool CogRegistry::SetStateFromJson(const std::string& json)
 		uiHidden = _uiHidden;
 		includeFlash = _general.hideIncludesFlash;
 	}
+	// Gate listen: PushToUi (always called after state: saves) runs SyncLifecycle once.
 	CogUi::SyncEditorKey();
 	CogUi::SyncHideToggleKey();
 	if (uiHidden) {

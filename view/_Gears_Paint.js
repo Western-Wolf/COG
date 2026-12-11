@@ -110,7 +110,25 @@ function usesGroupColors(gear, group) {
 		return false;
 	}
 	const style = ensureGroupSettings(group);
-	return !!(style.useGroupColors && !gearExemptFromGroupColors(group, gear.id));
+	if (!style.useGroupColors) {
+		return false;
+	}
+	const mode =
+		typeof gearGroupThemeMode === "function" ? gearGroupThemeMode(group, gear.id) : "use";
+	return mode === "use" || mode === "invert";
+}
+
+function groupThemeRampsInverted(gear, group) {
+	return (
+		typeof gearGroupThemeMode === "function" && gearGroupThemeMode(group, gear.id) === "invert"
+	);
+}
+
+function maybeInvertGroupRamp(raw, gear, group) {
+	if (!groupThemeRampsInverted(gear, group)) {
+		return raw;
+	}
+	return typeof invertColorRamp === "function" ? invertColorRamp(raw) : raw;
 }
 
 function meterPercent(src) {
@@ -147,8 +165,16 @@ function resolvedPalette(src, gear, group) {
 		(groupStyle && optionalHex(groupStyle.borderColor)) || themeBorder();
 	if (usesGroupColors(gear, group)) {
 		const style = groupStyle || ensureGroupSettings(group);
-		const iconRamp = normalizeColorRampValue(style.iconColor, style.startColor, style.endColor);
-		const barRamp = normalizeColorRampValue(style.barColor, "", "");
+		const iconRamp = maybeInvertGroupRamp(
+			normalizeColorRampValue(style.iconColor, style.startColor, style.endColor),
+			gear,
+			group
+		);
+		const barRamp = maybeInvertGroupRamp(
+			normalizeColorRampValue(style.barColor, "", ""),
+			gear,
+			group
+		);
 		return {
 			iconColor: iconRamp,
 			barColor: barRamp,
@@ -207,7 +233,11 @@ function sourceIconPaint(src, gear, group) {
 function iconTintRamp(src, gear, group) {
 	if (usesGroupColors(gear, group)) {
 		const style = ensureGroupSettings(group);
-		return normalizeColorRampValue(style.iconColor, style.startColor, style.endColor);
+		return maybeInvertGroupRamp(
+			normalizeColorRampValue(style.iconColor, style.startColor, style.endColor),
+			gear,
+			group
+		);
 	}
 	return appearanceOf(gear, src).iconColor || "";
 }
@@ -389,8 +419,13 @@ function iconPaintSig(src, gear, group) {
 	const style = group ? ensureGroupSettings(group) : null;
 	const look = appearanceOf(gear, src);
 	const palette = resolvedPalette(src, gear, group);
+	const themeMode =
+		gear && group && typeof gearGroupThemeMode === "function"
+			? gearGroupThemeMode(group, gear.id)
+			: "use";
+	const modeSig = themeMode === "exempt" ? "e" : themeMode === "invert" ? "i" : "u";
 	return [
-		gear && group && gearExemptFromGroupColors(group, gear.id) ? "1" : "0",
+		modeSig,
 		style && style.useGroupColors ? "1" : "0",
 		src && src.type === "count" ? "count" : "ratio",
 		String(meterAxis(src)),
