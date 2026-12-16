@@ -583,9 +583,11 @@ function remapLegacyEndCapPath(raw) {
 	if (iconExistsInCatalog(rel)) {
 		return catalogCanonicalPath(rel);
 	}
+	// Known flat → nested moves (apply even before the icon catalog arrives so paint
+	// does not resolve Endcaps/circle-half.svg → missing → COG/cog.svg).
 	const alias = ENDCAP_PATH_ALIASES[rel.toLowerCase()];
-	if (alias && iconExistsInCatalog(alias)) {
-		const next = catalogCanonicalPath(alias);
+	if (alias) {
+		const next = iconExistsInCatalog(alias) ? catalogCanonicalPath(alias) : alias;
 		if (typeof noteMigration12If === "function") {
 			noteMigration12If(rel !== next, `endcap ${rel} → ${next}`);
 		} else if (typeof cogConfigNote === "function" && rel !== next) {
@@ -618,42 +620,110 @@ function remapLegacyEndCapPath(raw) {
 
 /**
  * Hot-path endcap path cleaner (prefix / extension only).
- * Legacy remaps run once via migrateLegacyIconPathsInSnapshot → remapLegacyEndCapPath.
+ * Legacy remaps stay on the one-shot migrateLegacyIconPathsInSnapshot (+ C++ load
+ * NormalizeEndCapArt) — not here — so paint/ensure/tick do not re-run migration.
  */
 function migrateEndCapPath(raw) {
 	return normalizeEndCapPath(raw);
+}
+
+/** True when a stored endcap still needs the flat→nested 1.2 rewrite. */
+function endCapNeeds12Remap(raw) {
+	const rel = normalizeEndCapPath(raw);
+	if (!rel || iconExistsInCatalog(rel)) {
+		return false;
+	}
+	if (ENDCAP_PATH_ALIASES[rel.toLowerCase()]) {
+		return true;
+	}
+	const flat = /^Endcaps\/([^/]+)$/i.exec(rel);
+	if (!flat) {
+		return false;
+	}
+	const file = flat[1];
+	for (const folder of ["Shapes", "Knots", "Quest Art"]) {
+		if (iconExistsInCatalog(`Endcaps/${folder}/${file}`)) {
+			return true;
+		}
+	}
+	return false;
+}
+
+/**
+ * Snapshot still carries migratable icon/endcap paths (e.g. C++ echoed flat
+ * Endcaps/*.svg after the first rewrite). Checked only on snapshot apply.
+ */
+function snapshotHasPendingIconPathMigration12() {
+	if (typeof snapshot === "undefined" || !snapshot) {
+		return false;
+	}
+	for (const gauge of snapshot.gauges || []) {
+		const bag = gauge && gauge.settings;
+		if (bag && endCapNeeds12Remap(bag.endCap)) {
+			return true;
+		}
+		if (bag && bag.pictureIcon) {
+			const cleaned = normalizeIconAssetPath(bag.pictureIcon) || String(bag.pictureIcon || "").trim();
+			// Structural only — do not call remap* here (that logs migration notes).
+			if (
+				/^Pictures\/Artwork\//i.test(cleaned) ||
+				/^Pictures\/(?:Artwork\/)?Quest Art\//i.test(cleaned) ||
+				/^Pictures\/QuestArt\//i.test(cleaned)
+			) {
+				return true;
+			}
+		}
+	}
+	for (const z of snapshot.gizmos || []) {
+		const s = z && z.settings;
+		if (s && endCapNeeds12Remap(s.endCap)) {
+			return true;
+		}
+	}
+	return false;
 }
 
 /**
  * Migration Code for Transition from v1.11 or earlier to v1.2:
  * One-shot after the icon catalog is known — rewrite moved icon / endcap paths
  * into the snapshot (Artwork undo, Quest Art → Endcaps, flat Endcaps → Shapes/Knots).
+ * Not on paint/ensure. Re-runs only if a later snapshot echo still has pending paths.
  */
 function migrateLegacyIconPathsInSnapshot() {
 	if (typeof snapshot === "undefined" || !snapshot) {
 		return;
 	}
-	if (iconPathMigration12Done) {
-		return;
-	}
 	if (!iconRootByPath.size) {
 		return;
 	}
+	if (iconPathMigration12Done && !snapshotHasPendingIconPathMigration12()) {
+		return;
+	}
+	let dirty = false;
+	const take = (prev, next) => {
+		const p = String(prev || "");
+		const n = String(next || "");
+		if (n && n !== p) {
+			dirty = true;
+			return n;
+		}
+		return p || n;
+	};
 	for (const src of snapshot.sources || []) {
 		if (!src || !src.icon) {
 			continue;
 		}
-		src.icon = migrateStoredIconField(src.icon);
+		src.icon = take(src.icon, migrateStoredIconField(src.icon));
 	}
 	for (const gear of snapshot.gears || []) {
 		if (!gear) {
 			continue;
 		}
 		if (gear.defaults && gear.defaults.icon) {
-			gear.defaults.icon = migrateStoredIconField(gear.defaults.icon);
+			gear.defaults.icon = take(gear.defaults.icon, migrateStoredIconField(gear.defaults.icon));
 		}
 		if (gear.settings && gear.settings.icon) {
-			gear.settings.icon = migrateStoredIconField(gear.settings.icon);
+			gear.settings.icon = take(gear.settings.icon, migrateStoredIconField(gear.settings.icon));
 		}
 	}
 	for (const gauge of snapshot.gauges || []) {
@@ -663,16 +733,10 @@ function migrateLegacyIconPathsInSnapshot() {
 		}
 		if (bag.pictureIcon) {
 			const cleaned = normalizeIconAssetPath(bag.pictureIcon) || String(bag.pictureIcon || "").trim();
-			const next = remapLegacyIconPath(cleaned);
-			if (next) {
-				bag.pictureIcon = next;
-			}
+			bag.pictureIcon = take(bag.pictureIcon, remapLegacyIconPath(cleaned));
 		}
 		if (bag.endCap) {
-			const next = remapLegacyEndCapPath(bag.endCap);
-			if (next) {
-				bag.endCap = next;
-			}
+			bag.endCap = take(bag.endCap, remapLegacyEndCapPath(bag.endCap));
 		}
 	}
 	for (const z of snapshot.gizmos || []) {
@@ -681,10 +745,7 @@ function migrateLegacyIconPathsInSnapshot() {
 			continue;
 		}
 		if (s.endCap) {
-			const next = remapLegacyEndCapPath(s.endCap);
-			if (next) {
-				s.endCap = next;
-			}
+			s.endCap = take(s.endCap, remapLegacyEndCapPath(s.endCap));
 		}
 		for (const key of Object.keys(s)) {
 			if (!/icon/i.test(key) || typeof s[key] !== "string") {
@@ -698,12 +759,15 @@ function migrateLegacyIconPathsInSnapshot() {
 			const next = /^Endcaps\//i.test(cleaned)
 				? remapLegacyEndCapPath(cleaned)
 				: remapLegacyIconPath(cleaned);
-			if (next) {
-				s[key] = next;
-			}
+			s[key] = take(s[key], next);
 		}
 	}
 	iconPathMigration12Done = true;
+	// Persist remapped paths — otherwise C++ echoes can reintroduce flat Endcaps/*.svg
+	// and paint falls back to COG/cog.svg until the next editor save.
+	if (dirty && typeof scheduleSave === "function") {
+		scheduleSave(true);
+	}
 }
 
 /** @deprecated Use migrateLegacyIconPathsInSnapshot. */
@@ -746,13 +810,19 @@ function resolveEndcapHref(raw) {
 	return resolveIconHref(migrateEndCapPath(raw));
 }
 
-/** First Endcaps/ icon alphabetically from the live catalog, or "". */
+/** Shipped first-endcap when the live catalog is empty (never "" — empty paints COG/cog.svg). */
+const DEFAULT_ENDCAP_ART_FALLBACK = "Endcaps/Knots/trinity-knot.svg";
+
+/** First Endcaps/ icon alphabetically from the live catalog; always a usable Endcaps path. */
 function defaultEndCapArtPath() {
 	const paths = iconsInFolder("Endcaps")
 		.map((icon) => icon.path)
 		.filter(Boolean)
 		.sort(compareIconPaths);
-	return paths[0] || "";
+	if (paths[0]) {
+		return paths[0];
+	}
+	return DEFAULT_ENDCAP_ART_FALLBACK;
 }
 
 /** Cached end-cap width/height from SVG viewBox (or width/height attrs). */

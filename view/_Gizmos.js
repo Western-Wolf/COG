@@ -2721,35 +2721,60 @@ function renderGizmos(body) {
 }
 
 /**
- * Lock .gizmos-layout to the visible panel so each column’s scrollport sits fully
- * on-screen. Without this, CEF grows the pane with open <details> and clips the
- * bottom of the overflow box — scrollbar hits max before Display’s second row /
- * later instances.
+ * Gizmos pane sizing is flex-based (#tab-body.is-gizmos .gizmos-layout { flex: 1 1 0 }).
+ * Clear any leftover inline height lock from older builds so it cannot clip column tops.
+ * Keep a ResizeObserver so accordion open/close still settles scrollports in CEF.
  */
+let gizmoPaneResizeObserver = null;
+
 function syncGizmoPaneHeights() {
-	const panel = document.getElementById("editor-panel");
 	const body = document.getElementById("tab-body");
-	if (!panel || !body || !body.classList.contains("is-gizmos")) {
+	if (!body || !body.classList.contains("is-gizmos")) {
+		if (gizmoPaneResizeObserver) {
+			gizmoPaneResizeObserver.disconnect();
+			gizmoPaneResizeObserver = null;
+		}
 		return;
 	}
 	const layout = body.querySelector(".gizmos-layout");
-	const intro = body.querySelector(".gizmos-intro");
 	if (!layout) {
 		return;
 	}
-	const padBottom = parseFloat(window.getComputedStyle(body).paddingBottom) || 0;
-	const panelBottom = panel.getBoundingClientRect().bottom;
-	let layoutTop;
-	if (intro) {
-		const introMargin = parseFloat(window.getComputedStyle(intro).marginBottom) || 0;
-		layoutTop = intro.getBoundingClientRect().bottom + introMargin;
-	} else {
-		const padTop = parseFloat(window.getComputedStyle(body).paddingTop) || 0;
-		layoutTop = body.getBoundingClientRect().top + padTop;
+	layout.style.height = "";
+	layout.style.maxHeight = "";
+	for (const col of layout.querySelectorAll(".gizmo-gallery-col, .gizmo-list-col")) {
+		col.style.height = "";
+		col.style.maxHeight = "";
 	}
-	const h = Math.max(80, Math.floor(panelBottom - padBottom - layoutTop));
-	layout.style.height = `${h}px`;
-	layout.style.maxHeight = `${h}px`;
+	ensureGizmoPaneResizeObserver(body);
+}
+
+function ensureGizmoPaneResizeObserver(body) {
+	const panel = document.getElementById("editor-panel");
+	if (!panel || typeof ResizeObserver !== "function") {
+		return;
+	}
+	if (gizmoPaneResizeObserver) {
+		return;
+	}
+	gizmoPaneResizeObserver = new ResizeObserver(() => {
+		if (!body.classList.contains("is-gizmos")) {
+			return;
+		}
+		// No pixel lock — observer only exists so CEF reflows scrollports when the
+		// panel or intro box changes size (translate, font settle, window resize).
+		const layout = body.querySelector(".gizmos-layout");
+		if (!layout) {
+			return;
+		}
+		layout.style.height = "";
+		layout.style.maxHeight = "";
+	});
+	gizmoPaneResizeObserver.observe(panel);
+	const intro = body.querySelector(".gizmos-intro");
+	if (intro) {
+		gizmoPaneResizeObserver.observe(intro);
+	}
 }
 
 function scheduleGizmoPaneHeights() {

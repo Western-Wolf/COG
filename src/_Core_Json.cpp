@@ -620,17 +620,15 @@ namespace CogJson
 	{
 		if (_pendingComma) {
 			_out.push_back(',');
-			if (_pretty && _arrayDepth == 0) {
+			if (_pretty) {
 				_out.push_back('\n');
-			} else if (_pretty && _arrayDepth > 0) {
-				_out.push_back(' ');
 			}
 		}
 	}
 
 	void Writer::Indent()
 	{
-		if (!_pretty || _arrayDepth > 0) {
+		if (!_pretty) {
 			return;
 		}
 		for (int i = 0; i < _depth; ++i) {
@@ -707,15 +705,20 @@ namespace CogJson
 		}
 		_afterKey = false;
 		_out.push_back('[');
+		if (_pretty) {
+			_out.push_back('\n');
+		}
 		++_depth;
-		++_arrayDepth;
 		_pendingComma = false;
 	}
 
 	void Writer::EndArray()
 	{
-		--_arrayDepth;
 		--_depth;
+		if (_pretty) {
+			_out.push_back('\n');
+			Indent();
+		}
 		_out.push_back(']');
 		_pendingComma = true;
 		_afterKey = false;

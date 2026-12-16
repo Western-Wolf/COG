@@ -716,8 +716,8 @@
     "fr-CA": "Onglet Général"
   },
   "cog-help-general-tab-body": {
-    "en-CA": "Show Default Group toggles the built-in line for unassigned gears. \n\nBackup colours (Bar Fill, Border & Text, Icon) apply when a gear or group does not override them. Border & Text also tints group titles and numbers. Most icons use the backup icon tint when their own colour ramp is blank; GIF and WebP icons keep their native colours instead until you set an icon colour.",
-    "fr-CA": "Afficher le groupe par défaut active ou désactive la ligne intégrée pour les engrenages non assignés.\n\nLes couleurs de secours (barre, bordure, icône) s'appliquent lorsqu'un engrenage ou un groupe ne les remplace pas. La plupart des icônes utilisent la teinte d'icône de secours lorsque leur propre dégradé de couleur est vide; les icônes GIF et WebP gardent leurs couleurs natives jusqu'à ce que vous définissiez une couleur d'icône."
+    "en-CA": "Show Default Group toggles the built-in line for unassigned gears. When on, that locked line is HUD-only; it does not follow a separate Menu visibility flag (other groups can). Turn it off to hide the line without deleting gears.\n\nBackup colours (Bar Fill, Border & Text, Icon) apply when a gear or group does not override them. Border & Text also tints group titles and numbers. Most icons use the backup icon tint when their own colour ramp is blank; GIF and WebP icons keep their native colours instead until you set an icon colour.",
+    "fr-CA": "Afficher le groupe par défaut active ou désactive la ligne intégrée pour les engrenages non assignés. Lorsqu'il est activé, cette ligne verrouillée est HUD seulement; elle ne suit pas un indicateur de visibilité Menu séparé (les autres groupes le peuvent). Désactivez-le pour masquer la ligne sans supprimer les engrenages.\n\nLes couleurs de secours (barre, bordure, icône) s'appliquent lorsqu'un engrenage ou un groupe ne les remplace pas. La plupart des icônes utilisent la teinte d'icône de secours lorsque leur propre dégradé de couleur est vide; les icônes GIF et WebP gardent leurs couleurs natives jusqu'à ce que vous définissiez une couleur d'icône."
   },
   "cog-help-groups-tab": {
     "en-CA": "Groups tab",
@@ -1228,8 +1228,8 @@
     "fr-CA": "Afficher le groupe par défaut"
   },
   "cog-show-default-group-lede": {
-    "en-CA": "Gears that are not assigned to another group appear on the Default Group line. Turn this off to hide that line without deleting gears. The Default Group itself cannot be removed.",
-    "fr-CA": "Les engrenages non assignés à un autre groupe apparaissent sur la ligne Groupe par défaut. Désactivez ceci pour masquer cette ligne sans supprimer les engrenages. Le groupe par défaut lui-même ne peut pas être retiré."
+    "en-CA": "Gears that are not assigned to another group appear on the Default Group line. Turn this off to hide that line without deleting gears. The Default Group itself cannot be removed. Its play visibility is always HUD when shown (or hidden when this is off) — unlike other groups, it does not use a separate HUD/Menu visibility setting.",
+    "fr-CA": "Les engrenages non assignés à un autre groupe apparaissent sur la ligne Groupe par défaut. Désactivez ceci pour masquer cette ligne sans supprimer les engrenages. Le groupe par défaut lui-même ne peut pas être retiré. Sa visibilité en jeu est toujours HUD lorsqu'il est affiché (ou masqué lorsque ceci est désactivé) — contrairement aux autres groupes, il n'utilise pas un réglage de visibilité HUD/Menu séparé."
   },
   "cog-show-icon": {
     "en-CA": "Show Icon",
@@ -1571,6 +1571,26 @@
     "en-CA": "Howl Cooldown",
     "fr-CA": "Recharge de hurlement"
   },
+  "name:Inventory": {
+    "en-CA": "Inventory",
+    "fr-CA": "Inventaire"
+  },
+  "name:Location": {
+    "en-CA": "Location",
+    "fr-CA": "Lieu"
+  },
+  "name:Skills": {
+    "en-CA": "Skills",
+    "fr-CA": "Compétences"
+  },
+  "name:Quests": {
+    "en-CA": "Quests",
+    "fr-CA": "Quêtes"
+  },
+  "name:Example Source": {
+    "en-CA": "Example Source",
+    "fr-CA": "Source d'exemple"
+  },
   "name:Magic Resistance": {
     "en-CA": "Magic Resistance",
     "fr-CA": "Résistance à la magie"
@@ -1673,11 +1693,11 @@
   },
   "name:Gate": {
     "en-CA": "Gate",
-    "fr-CA": "Gate"
+    "fr-CA": "Porte"
   },
   "name:Gate {num}": {
     "en-CA": "Gate {num}",
-    "fr-CA": "Gate {num}"
+    "fr-CA": "Porte {num}"
   },
   "name:Survival": {
     "en-CA": "Survival",

@@ -7,7 +7,7 @@
 	const grid = document.getElementById("grid");
 	const sortEl = document.getElementById("sort");
 	const hideEl = document.getElementById("respect-hide");
-	const inactiveTimersEl = document.getElementById("hide-inactive-timers");
+	const showInactiveTimersEl = document.getElementById("show-inactive-timers");
 	const fadeEl = document.getElementById("fade-from-hidden");
 	const limiterEl = document.getElementById("show-limiter");
 
@@ -262,27 +262,23 @@
 	}
 
 	/**
+	 * Show Inactive Timers — off by default so spent timers stay hidden (Groups HUD).
 	 * Respect "Hide When" — drop the tile when Hide When is met.
-	 * Hide Inactive Timers — drop spent timers (matches Groups HUD).
-	 * Fade from Hidden — soften opacity toward the threshold (paper shows through).
-	 * With Hide off, past-threshold tiles stay as a dim ghost so fade is still visible.
+	 * Fade from Hidden — soften opacity toward the Hide When threshold only while
+	 * Respect is on (same idea as Group Fill from Hidden Alpha). Does not conceal
+	 * on its own: with Respect off there is nothing to fade from, so opacity stays 1.
 	 */
 	function tileAlpha(gear) {
-		if (inactiveTimersEl.checked && isInactiveTimer(gear)) {
+		if (!showInactiveTimersEl.checked && isInactiveTimer(gear)) {
 			return 0;
 		}
-		const hidden = isHiddenByHideAt(gear);
-		if (hidden && hideEl.checked) {
+		if (hideEl.checked && isHiddenByHideAt(gear)) {
 			return 0;
 		}
-		if (!fadeEl.checked) {
-			return 1;
+		if (fadeEl.checked && hideEl.checked) {
+			return Math.max(0, Math.min(1, fadeAmount(gear)));
 		}
-		let a = fadeAmount(gear);
-		if (hidden && !hideEl.checked) {
-			a = Math.min(a, 0.18);
-		}
-		return Math.max(0, Math.min(1, a));
+		return 1;
 	}
 
 	function formatDuration(seconds) {
@@ -660,7 +656,7 @@
 	}
 
 	hideEl.addEventListener("change", render);
-	inactiveTimersEl.addEventListener("change", render);
+	showInactiveTimersEl.addEventListener("change", render);
 	fadeEl.addEventListener("change", render);
 	limiterEl.addEventListener("change", render);
 	sortEl.addEventListener("change", render);

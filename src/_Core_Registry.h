@@ -44,6 +44,14 @@ struct CogSource
 	bool hudHideDuplicate = false;
 };
 
+/** One group-line membership entry (JSON settings.gearIds[] object). */
+struct CogGroupGearRef
+{
+	std::string id;
+	/** "" (use) | "exempt" | "invert" — only non-use written on disk. */
+	std::string groupTheme;
+};
+
 struct CogGroupSettings
 {
 	std::string displayName;
@@ -62,10 +70,8 @@ struct CogGroupSettings
 	float gearSize = 50.0f;
 	float spacing = 25.0f;
 	std::string stack = "below";
-	/** Per-gear group theme mode; sparse — only "exempt" / "invert" (default "use" omitted). */
-	std::unordered_map<std::string, std::string> groupTheme;
-	/** Ordered membership; empty = no gears on this line. */
-	std::vector<std::string> gearIds;
+	/** Ordered membership with optional per-gear groupTheme; empty = no gears on this line. */
+	std::vector<CogGroupGearRef> gearIds;
 };
 
 struct CogGearAppearance
@@ -113,7 +119,8 @@ struct CogGroup
 {
 	std::string id;
 	bool locked = false;
-	// "" | hud | menu | "hud, menu" — same flags as gizmos (groups default hud; no editor control except Default via General).
+	// "" | hud | menu | "hud, menu" — same flags as gizmos (groups default hud).
+	// Default Group ignores this at runtime: Show Default Group → "hud" or "" only.
 	std::string visibility = "hud";
 	CogDisplay display;
 	CogGroupSettings settings;

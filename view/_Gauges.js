@@ -126,6 +126,21 @@ function visibilityHasMenu(value) {
 }
 
 /**
+ * Whether this visibility should paint for the current soft-hide channel.
+ * Editor preview always allowed (none still mounts as preview chrome).
+ */
+function visibilityAllowedNow(visibility, preview) {
+	if (preview) {
+		return true;
+	}
+	const v = normalizeVisibility(visibility);
+	if (visibilityIsNone(v)) {
+		return false;
+	}
+	return hudVisible ? visibilityHasHud(v) : visibilityHasMenu(v);
+}
+
+/**
  * Migration Code for Transition from v1.01 or earlier to v1.1:
  * Legacy root bool "visible" → visibility ""|"hud" (never kept as bool).
  * Explicit "" stays none; only null/undefined get a default.
@@ -1511,14 +1526,8 @@ function syncHudGauges(root, frontRoot, preview) {
 			preview && (activeGaugeId === gauge.id || (activeTab === "gauges" && openGaugeId === gauge.id));
 		const visibility = normalizeVisibility(gauge.visibility);
 		// "": editor preview only; hud: play HUD; menu: soft-hide/menus; "hud, menu": both.
-		if (visibilityIsNone(visibility) && !preview) {
-			return;
-		}
-		// neverHide blocks soft-hide (Hide when + inactive timers); it must not override Gauge Visibility HUD/Menu.
-		if (!preview && hudVisible && !visibilityHasHud(visibility)) {
-			return;
-		}
-		if (!preview && !hudVisible && !visibilityHasMenu(visibility)) {
+		// neverHide blocks Hide when / inactive timers only — not HUD/Menu visibility.
+		if (!visibilityAllowedNow(visibility, preview)) {
 			return;
 		}
 		const neverHide = !!gaugeSettings(gauge).neverHide;

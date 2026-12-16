@@ -150,7 +150,7 @@ namespace
 	{
 		for (const auto& group : groups) {
 			for (const auto& listed : group.settings.gearIds) {
-				if (listed == gearId) {
+				if (listed.id == gearId) {
 					return group.id;
 				}
 			}
@@ -162,8 +162,9 @@ namespace
 	{
 		for (auto& group : groups) {
 			auto& ids = group.settings.gearIds;
-			ids.erase(std::remove(ids.begin(), ids.end(), gearId), ids.end());
-			group.settings.groupTheme.erase(gearId);
+			ids.erase(
+				std::remove_if(ids.begin(), ids.end(), [&](const CogGroupGearRef& ref) { return ref.id == gearId; }),
+				ids.end());
 		}
 	}
 
@@ -177,7 +178,7 @@ namespace
 		if (!group) {
 			return false;
 		}
-		group->settings.gearIds.push_back(gearId);
+		group->settings.gearIds.push_back(CogGroupGearRef{ gearId, {} });
 		return true;
 	}
 }
@@ -331,24 +332,18 @@ void CogRegistry::ReconcileGroupMembership()
 
 	std::unordered_set<std::string> placed;
 	for (auto& group : _groups) {
-		std::vector<std::string> kept;
-		for (const auto& gearId : group.settings.gearIds) {
-			if (!knownGears.contains(gearId) || placed.contains(gearId)) {
+		std::vector<CogGroupGearRef> kept;
+		for (auto& ref : group.settings.gearIds) {
+			if (ref.id.empty() || !knownGears.contains(ref.id) || placed.contains(ref.id)) {
 				continue;
 			}
-			kept.push_back(gearId);
-			placed.insert(gearId);
+			if (ref.groupTheme != "exempt" && ref.groupTheme != "invert") {
+				ref.groupTheme.clear();
+			}
+			kept.push_back(std::move(ref));
+			placed.insert(kept.back().id);
 		}
 		group.settings.gearIds = std::move(kept);
-		std::unordered_set<std::string> memberIds(group.settings.gearIds.begin(), group.settings.gearIds.end());
-		for (auto it = group.settings.groupTheme.begin(); it != group.settings.groupTheme.end();) {
-			const auto& mode = it->second;
-			if (!memberIds.contains(it->first) || (mode != "exempt" && mode != "invert")) {
-				it = group.settings.groupTheme.erase(it);
-			} else {
-				++it;
-			}
-		}
 	}
 	CogInventory::EnsureBuiltinsUnlocked(*this);
 }

@@ -950,7 +950,8 @@ void CogHudSuppress::CollectSuppressions(const CogRegistry& reg, std::vector<Cog
 		const bool visible = group.id == kDefaultGroupId
 			? reg._general.showDefaultGroup
 			: !CogRegistryJson::VisibilityIsNone(group.visibility);
-		for (const auto& gearId : group.settings.gearIds) {
+		for (const auto& gearRef : group.settings.gearIds) {
+			const auto& gearId = gearRef.id;
 			const CogGear* gear = nullptr;
 			for (const auto& g : reg._gears) {
 				if (g.id == gearId) {

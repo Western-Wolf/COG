@@ -268,6 +268,8 @@ function clearGaugeOverlayAbsolute(node) {
 	node.style.minWidth = "";
 	node.style.flex = "";
 	node.style.alignSelf = "";
+	node.style.marginLeft = "";
+	node.style.marginRight = "";
 	node.style.overflow = "";
 	node.style.textAlign = "";
 	node.style.whiteSpace = "";
@@ -1071,17 +1073,21 @@ function fillGaugeEditor(panel, gauge) {
 	}
 	gearSel.appendChild(none);
 	const sources = (snapshot.sources || []).slice().sort((a, b) => {
-		const at = sourceTitle(a, a.varName);
-		const bt = sourceTitle(b, b.varName);
+		const ag = typeof gearBySource === "function" ? gearBySource(a.sourceMod, a.varName) : null;
+		const bg = typeof gearBySource === "function" ? gearBySource(b.sourceMod, b.varName) : null;
+		const at = sourceTitle(a, a.varName, ag);
+		const bt = sourceTitle(b, b.varName, bg);
 		return at.localeCompare(bt);
 	});
 	for (const src of sources) {
 		if (!isPickableGearSource(src)) {
 			continue;
 		}
+		const gear = typeof gearBySource === "function" ? gearBySource(src.sourceMod, src.varName) : null;
 		const o = document.createElement("option");
 		o.value = `${src.sourceMod}\t${src.varName}`;
-		o.textContent = `${sourceTitle(src, src.varName)} (${src.sourceMod})`;
+		// Prefer placed-gear titles (Henry, Steve…) like Gate / Groups — not catalog-only names.
+		o.textContent = `${sourceTitle(src, src.varName, gear)} (${src.sourceMod})`;
 		gearSel.appendChild(o);
 	}
 	gearSel.value = gauge.sourceMod && gauge.varName ? `${gauge.sourceMod}\t${gauge.varName}` : "";

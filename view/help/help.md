@@ -7,7 +7,7 @@ Press the bound key (default **F3**) to focus the overlay editor. Press it again
 
 +++ General tab #cog-help-general-tab
 
-Show Default Group toggles the built-in line for unassigned gears. 
+Show Default Group toggles the built-in line for unassigned gears. When on, that locked line is HUD-only; it does not follow a separate Menu visibility flag (other groups can). Turn it off to hide the line without deleting gears.
 
 Backup colours (Bar Fill, Border & Text, Icon) apply when a gear or group does not override them. Border & Text also tints group titles and numbers. Most icons use the backup icon tint when their own colour ramp is blank; GIF and WebP icons keep their native colours instead until you set an icon colour.
  +++

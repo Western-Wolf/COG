@@ -180,12 +180,36 @@
 		return Array.isArray(window.CogFeedSourceCatalog) ? window.CogFeedSourceCatalog.slice() : [];
 	}
 
+	function sourceDisplayName(entry) {
+		var english = String((entry && entry.displayName) || (entry && entry.id) || "").trim();
+		if (!english) return "";
+		if (typeof tName === "function") {
+			return String(tName(english) || english);
+		}
+		return english;
+	}
+
+	function applySourceName(el, entry) {
+		var english = String((entry && entry.displayName) || (entry && entry.id) || "").trim();
+		if (!el || !english) return english;
+		if (typeof setTranslatedText === "function" && typeof nameCatalogTag === "function") {
+			setTranslatedText(el, nameCatalogTag(english), english);
+			return (el.textContent || english).trim() || english;
+		}
+		if (typeof tName === "function") {
+			el.textContent = tName(english);
+			return el.textContent || english;
+		}
+		el.textContent = english;
+		return english;
+	}
+
 	function catalogSortName(entry, labelEl) {
 		if (labelEl) {
-			var t = (labelEl.textContent || "").trim();
-			if (t) return t;
+			var text = (labelEl.textContent || "").trim();
+			if (text) return text;
 		}
-		return String(entry.displayName || entry.id || "");
+		return sourceDisplayName(entry);
 	}
 
 	function truthyFlag(v) {
@@ -318,7 +342,7 @@
 			box.checked = sourceEnabled(id);
 			if (box.checked) anyOn = true;
 			var title = document.createElement("span");
-			title.textContent = entry.displayName || id;
+			applySourceName(title, entry);
 			label.appendChild(box);
 			label.appendChild(title);
 			box.addEventListener("change", function () {
@@ -337,7 +361,7 @@
 				'<div class="accordion-body gizmo-text-settings" data-feed-source="' +
 				id.replace(/"/g, "") +
 				'"></div>';
-			details.querySelector(".group-title").textContent = catalogSortName(entry, title);
+			applySourceName(details.querySelector(".group-title"), entry);
 			var body = details.querySelector(".accordion-body");
 			body.innerHTML = entry.settingsHtml || "";
 			bindExclusiveAccordion(details);

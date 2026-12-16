@@ -143,7 +143,7 @@ namespace CogRegistryJson
 
 	CogGroup ParseGroup(const CogJson::Value& obj, CogJson::ParseContext& ctx);
 	CogGear ParseGear(const CogJson::Value& obj, CogJson::ParseContext& ctx);
-	/** Migration Code for Transition from v1.01 or earlier to v1.1: fold legacy gear-root exemptFromGroupColors into group.settings.groupTheme as "exempt". Returns true if any flag was folded. */
+	/** Migration Code for Transition from v1.01 or earlier to v1.1: fold legacy gear-root exemptFromGroupColors into gearIds[].groupTheme as "exempt". Returns true if any flag was folded. */
 	bool MigrateLegacyGearExemptOntoGroups(std::vector<CogGroup>& groups);
 	/** Single gear/gauge identity Bloodlust → VampiricHunger (shared by ParseGear / ParseGauge). */
 	bool MigrateBuiltinBloodlustIdentity(
@@ -153,7 +153,7 @@ namespace CogRegistryJson
 		CogJson::ParseContext* ctx);
 	/**
 	 * Migration Code for Transition from v1.01 or earlier to v1.1:
-	 * Builtin Vampiric Hunger `Bloodlust` → `VampiricHunger` (gear id, group gearIds/exempt, gauges, seen keys).
+	 * Builtin Vampiric Hunger `Bloodlust` → `VampiricHunger` (gear id, group gearIds entry ids, gauges, seen keys).
 	 * Returns true if anything changed.
 	 */
 	bool MigrateBuiltinBloodlustToVampiricHunger(

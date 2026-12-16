@@ -14,5 +14,9 @@
   "name:Example Timer": {
     "en-CA": "Example Timer",
     "fr-CA": "Exemple Minuterie"
+  },
+  "name:Example Source": {
+    "en-CA": "Example Source",
+    "fr-CA": "Source d'exemple"
   }
 }

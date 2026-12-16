@@ -123,7 +123,11 @@ function applyLivePercentToHud(incoming) {
 	}
 	if (!saw && gear) {
 		const wouldShow = (snapshot.groups || []).some((g) => {
-			const ids = (g.settings && g.settings.gearIds) || g.gearIds || [];
+			const rawIds = (g.settings && g.settings.gearIds) || g.gearIds || [];
+			const ids =
+				typeof groupGearIdList === "function"
+					? groupGearIdList({ gearIds: rawIds })
+					: rawIds.map((item) => (typeof item === "string" ? item : item && item.id)).filter(Boolean);
 			if (!ids.includes(gear.id)) {
 				return false;
 			}
@@ -247,6 +251,21 @@ function applyLivePatchToHud() {
 		for (const gauge of snapshot.gauges || []) {
 			safeCall(`applyLivePatch:gauge:${gauge.id != null ? gauge.id : "?"}`, () => {
 				const el = findHudGaugeEl(gauge.id);
+				const vis =
+					typeof normalizeVisibility === "function"
+						? normalizeVisibility(gauge.visibility)
+						: String(gauge.visibility || "hud");
+				const onChannel =
+					typeof visibilityAllowedNow === "function"
+						? visibilityAllowedNow(vis, preview)
+						: true;
+				// Wrong channel (e.g. menu-only leftover on HUD): force sync to remove; never patch.
+				if (!onChannel) {
+					if (el) {
+						needsRebuild = true;
+					}
+					return;
+				}
 				const { src, gear } = typeof gaugeLinked === "function" ? gaugeLinked(gauge) : { src: null, gear: null };
 				const neverHide = !!gaugeSettings(gauge).neverHide;
 				const hidden = !neverHide && !!(src && typeof isHudHidden === "function" && isHudHidden(src, gear));
@@ -294,6 +313,20 @@ function applyLivePercentToBoundGauges(incoming, preview) {
 		saw = true;
 		safeCall(`patchHudGaugeLive:${gauge.id != null ? gauge.id : "?"}`, () => {
 			const el = findHudGaugeEl(gauge.id);
+			const vis =
+				typeof normalizeVisibility === "function"
+					? normalizeVisibility(gauge.visibility)
+					: String(gauge.visibility || "hud");
+			const onChannel =
+				typeof visibilityAllowedNow === "function"
+					? visibilityAllowedNow(vis, preview)
+					: true;
+			if (!onChannel) {
+				if (el) {
+					needsRebuild = true;
+				}
+				return;
+			}
 			const { src, gear } = typeof gaugeLinked === "function" ? gaugeLinked(gauge) : { src: null, gear: null };
 			const neverHide = !!gaugeSettings(gauge).neverHide;
 			const hidden = !neverHide && !!(src && typeof isHudHidden === "function" && isHudHidden(src, gear));
@@ -431,7 +464,7 @@ function sourceCapacity(src) {
 	return max;
 }
 
-/** Impaired region as % of capacity (Survival-style dark zone). */
+/** Capacity-limiting region as % of capacity (dark zone when capacity > maximum). */
 function sourceLimiterPct(src) {
 	const max = Math.max(0, Number(src && src.maximum) || 0);
 	const cap = sourceCapacity(src);

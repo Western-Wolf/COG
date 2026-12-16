@@ -103,7 +103,6 @@ namespace CogJson
 		bool _pendingComma = false;
 		bool _afterKey = false;
 		int _depth = 0;
-		int _arrayDepth = 0;
 		std::string _out;
 	};
 }

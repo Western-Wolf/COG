@@ -200,7 +200,7 @@ namespace
 	{
 		for (const auto& group : groups) {
 			for (const auto& listed : group.settings.gearIds) {
-				if (listed == gearId) {
+				if (listed.id == gearId) {
 					return group.id;
 				}
 			}
@@ -212,8 +212,9 @@ namespace
 	{
 		for (auto& group : groups) {
 			auto& ids = group.settings.gearIds;
-			ids.erase(std::remove(ids.begin(), ids.end(), gearId), ids.end());
-			group.settings.groupTheme.erase(gearId);
+			ids.erase(
+				std::remove_if(ids.begin(), ids.end(), [&](const CogGroupGearRef& ref) { return ref.id == gearId; }),
+				ids.end());
 		}
 	}
 
@@ -227,7 +228,7 @@ namespace
 		if (!group) {
 			return false;
 		}
-		group->settings.gearIds.push_back(gearId);
+		group->settings.gearIds.push_back(CogGroupGearRef{ gearId, {} });
 		return true;
 	}
 }

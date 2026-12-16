@@ -2,6 +2,7 @@
 // Classic script; shares globals with _Core.js.
 
 const DEFAULT_GATE_SIZE = 100;
+const GATE_TYPE_ID = "cog-gate";
 
 function defaultGateGizmo(n) {
 	const settings = {
@@ -155,7 +156,7 @@ function makeGateSuppressHudToggle(host, gizmo) {
 	});
 	const span = document.createElement("span");
 	if (typeof setTranslatedText === "function") {
-		setTranslatedText(span, "cog-gate-suppress-hud", "Suppress HUD");
+		setTranslatedText(span, "cog-gate-suppress-hud", "Suppress HUD", undefined, GATE_TYPE_ID);
 	} else {
 		span.textContent = "Suppress HUD";
 	}
@@ -167,7 +168,9 @@ function makeGateSuppressHudToggle(host, gizmo) {
 		setTranslatedText(
 			hint,
 			"cog-gate-suppress-hud-hint",
-			"When on, playlist gears with HUD Suppression On soft-hide their linked HUD while this Gate exists. Off = export only for this Gate. Multiple Gates: only instances with this on contribute suppressions."
+			"When on, playlist gears with HUD Suppression On soft-hide their linked HUD while this Gate exists. Off = export only for this Gate. Multiple Gates: only instances with this on contribute suppressions.",
+			undefined,
+			GATE_TYPE_ID
 		);
 	} else {
 		hint.textContent =
@@ -186,7 +189,7 @@ function makeGateGearListEditor(host, gizmo) {
 	heading.className = "lede section-heading field-title-row";
 	const titleSpan = document.createElement("span");
 	if (typeof setTranslatedText === "function") {
-		setTranslatedText(titleSpan, "cog-gate-gears", "Gears");
+		setTranslatedText(titleSpan, "cog-gate-gears", "Gears", undefined, GATE_TYPE_ID);
 	} else {
 		titleSpan.textContent = "Gears";
 	}
@@ -194,7 +197,8 @@ function makeGateGearListEditor(host, gizmo) {
 	heading.appendChild(
 		makeInfoTip(
 			"Gears on any Gate are unioned and broadcast to localhost clients. Order here is Gizmo Order on the page. With multiple Gates, the first Gate’s list wins, then unique gears from later Gates append. Same gear on multiple Gates is sent once.",
-			"cog-gate-gears-hint"
+			"cog-gate-gears-hint",
+			GATE_TYPE_ID
 		)
 	);
 	section.appendChild(heading);
@@ -278,7 +282,7 @@ function makeGateGearListEditor(host, gizmo) {
 		const blank = document.createElement("option");
 		blank.value = "";
 		blank.textContent =
-			typeof t === "function" ? t("cog-gate-pick-gear", "Add a gear…") : "Add a gear…";
+			typeof t === "function" ? t("cog-gate-pick-gear", "Add a gear…", GATE_TYPE_ID) : "Add a gear…";
 		select.appendChild(blank);
 		const taken = new Set(normalizeGateGearIds(liveSettings().gearIds));
 		const gears = Array.isArray(snapshot.gears) ? snapshot.gears.slice() : [];
@@ -353,7 +357,7 @@ function fillGateEndpointBody(body) {
 	}
 	line.textContent =
 		typeof t === "function"
-			? t("cog-gate-endpoint-waiting", "Server starts when a Gate exists…")
+			? t("cog-gate-endpoint-waiting", "Server starts when a Gate exists…", GATE_TYPE_ID)
 			: "Server starts when a Gate exists…";
 	body.appendChild(line);
 }
@@ -365,7 +369,7 @@ function makeGateEndpointSection(host) {
 	const heading = document.createElement("p");
 	heading.className = "lede section-heading";
 	if (typeof setTranslatedText === "function") {
-		setTranslatedText(heading, "cog-gate-endpoint", "Local endpoint");
+		setTranslatedText(heading, "cog-gate-endpoint", "Local endpoint", undefined, GATE_TYPE_ID);
 	} else {
 		heading.textContent = "Local endpoint";
 	}
@@ -388,7 +392,9 @@ function fillGateConnectionsList(list) {
 		const empty = document.createElement("p");
 		empty.className = "lede";
 		empty.textContent =
-			typeof t === "function" ? t("cog-gate-no-connections", "No clients connected.") : "No clients connected.";
+			typeof t === "function"
+				? t("cog-gate-no-connections", "No clients connected.", GATE_TYPE_ID)
+				: "No clients connected.";
 		list.appendChild(empty);
 		return;
 	}
@@ -402,14 +408,16 @@ function fillGateConnectionsList(list) {
 		const stop = document.createElement("button");
 		stop.type = "button";
 		stop.className = "tiny";
-		stop.textContent = typeof t === "function" ? t("cog-gate-stop", "Stop") : "Stop";
+		stop.textContent =
+			typeof t === "function" ? t("cog-gate-stop", "Stop", GATE_TYPE_ID) : "Stop";
 		stop.addEventListener("click", () =>
 			sendGateCommand("stop", { token: c.token || "", clientId: c.clientId || "" })
 		);
 		const block = document.createElement("button");
 		block.type = "button";
 		block.className = "tiny";
-		block.textContent = typeof t === "function" ? t("cog-gate-block", "Block") : "Block";
+		block.textContent =
+			typeof t === "function" ? t("cog-gate-block", "Block", GATE_TYPE_ID) : "Block";
 		block.addEventListener("click", () =>
 			sendGateCommand("block", {
 				token: c.token || "",
@@ -430,7 +438,7 @@ function makeGateConnectionsSection(host) {
 	section.open = true;
 	const summary = document.createElement("summary");
 	if (typeof setTranslatedText === "function") {
-		setTranslatedText(summary, "cog-gate-connections", "Connections");
+		setTranslatedText(summary, "cog-gate-connections", "Connections", undefined, GATE_TYPE_ID);
 	} else {
 		summary.textContent = "Connections";
 	}
@@ -457,7 +465,9 @@ function fillGateBlockedList(list) {
 		const empty = document.createElement("p");
 		empty.className = "lede";
 		empty.textContent =
-			typeof t === "function" ? t("cog-gate-no-blocked", "No blocked clients.") : "No blocked clients.";
+			typeof t === "function"
+				? t("cog-gate-no-blocked", "No blocked clients.", GATE_TYPE_ID)
+				: "No blocked clients.";
 		list.appendChild(empty);
 		return;
 	}
@@ -470,7 +480,8 @@ function fillGateBlockedList(list) {
 		const unblock = document.createElement("button");
 		unblock.type = "button";
 		unblock.className = "tiny";
-		unblock.textContent = typeof t === "function" ? t("cog-gate-unblock", "Unblock") : "Unblock";
+		unblock.textContent =
+			typeof t === "function" ? t("cog-gate-unblock", "Unblock", GATE_TYPE_ID) : "Unblock";
 		unblock.addEventListener("click", () =>
 			sendGateCommand("unblock", {
 				token: b.token || "",
@@ -492,7 +503,7 @@ function makeGateBlockedSection(host) {
 	section.open = blocked.length > 0;
 	const summary = document.createElement("summary");
 	if (typeof setTranslatedText === "function") {
-		setTranslatedText(summary, "cog-gate-blocked", "Blocked Connections");
+		setTranslatedText(summary, "cog-gate-blocked", "Blocked Connections", undefined, GATE_TYPE_ID);
 	} else {
 		summary.textContent = "Blocked Connections";
 	}

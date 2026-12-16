@@ -727,7 +727,9 @@ function layoutGaugeArcHollowZone(el, gauge, { iconSize, arcLayout, arcMetrics, 
 
 	copy.style.flexDirection = "column";
 	copy.style.justifyContent = "flex-end";
-	copy.style.alignItems = "stretch";
+	// Center (not stretch): a fixed-width centered icon must sit on the hollow mid-line.
+	// Title/count stay full-width with text-align for left/right/center.
+	copy.style.alignItems = "center";
 	copy.style.gap = `${lineGap}px`;
 
 	const placeCopyText = (node, placement) => {
@@ -742,7 +744,7 @@ function layoutGaugeArcHollowZone(el, gauge, { iconSize, arcLayout, arcMetrics, 
 		node.style.wordBreak = "normal";
 		node.style.overflow = "hidden";
 		node.style.textAlign = align.text;
-		node.style.alignSelf = align.alignSelf;
+		node.style.alignSelf = "stretch";
 		node.style.transform = "";
 		if (!reuseStructure || node.parentElement !== copy) {
 			copy.appendChild(node);
@@ -750,12 +752,13 @@ function layoutGaugeArcHollowZone(el, gauge, { iconSize, arcLayout, arcMetrics, 
 	};
 
 	if (iconCentered) {
-		const iconAlign = gaugeArcHollowPlacementAlign("centered");
 		clearGaugeOverlayAbsolute(iconEl);
 		iconEl.style.width = `${iconSize}px`;
 		iconEl.style.height = `${iconSize}px`;
 		iconEl.style.flex = `0 0 ${iconSize}px`;
-		iconEl.style.alignSelf = iconAlign.alignSelf;
+		iconEl.style.alignSelf = "center";
+		iconEl.style.marginLeft = "auto";
+		iconEl.style.marginRight = "auto";
 		iconEl.style.transform = "";
 		if (!reuseStructure || iconEl.parentElement !== copy) {
 			copy.appendChild(iconEl);

@@ -437,9 +437,18 @@ window.setHudVisible = (visible) => {
 		return;
 	}
 	hudVisible = on;
-	document.body.classList.toggle("hud-hidden", !on);
-	if (!drag) {
-		renderGears();
+	// Entering menus: soft-hide first, then sync so menu-only can mount under hud-hidden.
+	// Leaving menus: sync/remove menu-only while still soft-hidden, then reveal HUD (avoids a flash).
+	if (on) {
+		if (!drag) {
+			renderGears();
+		}
+		document.body.classList.remove("hud-hidden");
+	} else {
+		document.body.classList.add("hud-hidden");
+		if (!drag) {
+			renderGears();
+		}
 	}
 };
 

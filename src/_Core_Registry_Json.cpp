@@ -271,6 +271,18 @@ namespace CogRegistryJson
 			}
 			lower = Lower(raw);
 		}
+		// Migration Code for Transition from v1.11 or earlier to v1.2:
+		// Flat Endcaps/<file> shipped in 1.0/1.1 → nested Shapes/Knots paths.
+		static const std::unordered_map<std::string, std::string> kEndcapAliases = {
+			{ "endcaps/knot.svg", "Endcaps/Knots/trinity-knot.svg" },
+			{ "endcaps/triangle.svg", "Endcaps/Shapes/triangle.svg" },
+			{ "endcaps/circle-half.svg", "Endcaps/Shapes/circle-half.svg" },
+			{ "endcaps/arrow.svg", "Endcaps/Knots/vanilla-map-arrow.svg" },
+			{ "endcaps/compass.svg", "Endcaps/Knots/vanilla-compass.svg" },
+		};
+		if (const auto it = kEndcapAliases.find(lower); it != kEndcapAliases.end()) {
+			return it->second;
+		}
 		return raw;
 	}
 
