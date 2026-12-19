@@ -497,6 +497,11 @@ function renderEditor(force) {
 	if (!body || !document.body.classList.contains("is-focused")) {
 		return;
 	}
+	// Tab labels live outside #tab-body. Language changes rebuild the body only,
+	// so refresh the strip here or the names stay on the previous language.
+	if (typeof syncHelpChrome === "function") {
+		syncHelpChrome();
+	}
 	const key = currentEditorKey();
 	// Never tear down fields while the user is typing (even if general colours changed).
 	if (!force && isEditingField()) {
