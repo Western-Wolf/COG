@@ -276,7 +276,8 @@
 			return 0;
 		}
 		if (fadeEl.checked && hideEl.checked) {
-			return Math.max(0, Math.min(1, fadeAmount(gear)));
+			// Same floor as Groups Fill from Hidden Alpha: shown tiles stay at least 10% of max.
+			return Math.max(0.1, Math.min(1, fadeAmount(gear)));
 		}
 		return 1;
 	}

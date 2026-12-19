@@ -532,6 +532,14 @@ function isHiddenByHideAt(src, gear) {
 	return rule.op === "<" ? ratio < rule.threshold : ratio > rule.threshold;
 }
 
+/** Shown (not Hide When) gears never fade below this fraction of maxAlpha. */
+const MIN_SHOWN_GEAR_ALPHA = 0.1;
+
+function shownGearFadeAlpha(progress) {
+	const p = Math.max(0, Math.min(1, Number(progress) || 0));
+	return Math.max(MIN_SHOWN_GEAR_ALPHA, p);
+}
+
 /** Opacity / fill progress 0..1 for hideAt reveal (percent ratio, or timer seconds). */
 function hideAtRevealProgress(rule, amount, opts) {
 	const t = rule.threshold;
@@ -613,9 +621,11 @@ function gearHudAlpha(src, gear, group) {
 	if (mode === "alpha") {
 		if (src.type === "timer" && rule.unit === "absolute") {
 			const seconds = Number.isFinite(Number(src.current)) ? Number(src.current) : 0;
-			return hideAtRevealProgress(rule, seconds, { maximum: Number(src.maximum) });
+			return shownGearFadeAlpha(
+				hideAtRevealProgress(rule, seconds, { maximum: Number(src.maximum) })
+			);
 		}
-		return hideAtRevealProgress(rule, (Number(src.value) || 0) / 100);
+		return shownGearFadeAlpha(hideAtRevealProgress(rule, (Number(src.value) || 0) / 100));
 	}
 	return 1;
 }

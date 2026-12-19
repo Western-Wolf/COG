@@ -194,6 +194,9 @@ namespace
 			CogUi::RunOnMainThread([json]() {
 				CogRegistry::Get().SetStateFromJson(json);
 				CogRegistry::Get().PushToUi();
+				// PushToUi starts listen; send a frame now so Gate list/appearance edits
+				// reach connected pages without waiting for ServerLoop's next AddTask.
+				CogGateServer::TickBroadcast();
 			});
 			return;
 		}

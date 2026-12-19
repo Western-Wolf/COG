@@ -60,7 +60,7 @@ Create and arrange lines. Add gears, reorder them, set size/spacing/stack, Borde
 
 On a group, Fill from Hidden changes how percent/timer gears with a Hide when rule look while they are shown. Hide when still removes the gear when its condition is met, regardless of fill mode.
 
-Off is hard hide only (no soft reveal). Alpha fades opacity as the value approaches the threshold. Up / Down fill a greyscale icon with colour from the bottom or top while shown (soft seam at the frontier). Alpha & Up / Alpha & Down do the same with a more transparent greyscale trough. Counts still hard-hide; inactive timers still hard-hide.
+Off is hard hide only (no soft reveal). Alpha fades opacity as the value approaches the threshold, but a shown gear never drops below 10% of the group's Max Alpha. Up / Down fill a greyscale icon with colour from the bottom or top while shown (soft seam at the frontier). Alpha & Up / Alpha & Down do the same with a more transparent greyscale trough. Counts still hard-hide; inactive timers still hard-hide.
 
 Hide when itself is set per gear on the Gears tab: Off, Below, or Above, plus a threshold from 0 to 100% (up to three decimal places).
  +++

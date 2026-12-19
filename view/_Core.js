@@ -206,6 +206,14 @@ window.applySnapshot = (jsonStr) => {
 			}
 			if (incoming.gate != null) {
 				snapshot.gate = incoming.gate;
+				if (typeof window.CogRefreshGateStatus === "function") {
+					const host = document.querySelector(
+						'.gizmo-html-settings[data-gizmo-type="cog-gate"] [data-cog-mount="gate-settings"]'
+					);
+					if (host) {
+						window.CogRefreshGateStatus(host);
+					}
+				}
 			}
 			if (incoming.gameTime != null) {
 				snapshot.gameTime = incoming.gameTime;
