@@ -386,7 +386,8 @@ public:
 	bool AnyVisibleFeedShowsActiveEffects() const;
 	/** Play-active Feed with settings.sources.<sourceId>.enabled (or legacy flat show*). */
 	bool HasVisibleFeedShowingSource(std::string_view sourceId) const;
-	bool ShouldSuppressInventoryNotifications() const;
+	/** Any play-visible Feed with Notifications enabled and suppressInventory on. */
+	[[nodiscard]] bool NotificationsSuppressInventory() const;
 	/**
 	 * First play-visible cog-feed with source enabled → settings.sources.<id>[settingKey]
 	 * (legacy: showKey flat gate + flat settingKey). showKey may be a legacy show* or source id.

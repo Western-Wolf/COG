@@ -1,7 +1,9 @@
 #include "pch.h"
 #include "_Gizmo_Feed_UtilityCallbackIntercept.h"
 #include "_Gizmo_Feed.h"
+#include "_Gizmo_Feed_Log.h"
 #include "_Gizmo_Feed_SourceInventory.h"
+#include "_Gizmo_Feed_SourceNotifications.h"
 #include "_Core_Registry.h"
 #include "_Core_HudSuppress.h"
 
@@ -150,8 +152,9 @@ namespace
 					color = *s;
 				}
 			}
-			if (CogFeed::IsInventoryToast(CogFeed::StripHudMarkupForMatch(text)) &&
-				CogRegistry::Get().ShouldSuppressInventoryNotifications()) {
+			const std::string plain = CogFeed::StripHudMarkupForMatch(text);
+			if (CogFeed::IsInventoryToast(plain) && CogFeed::SuppressesInventoryToasts()) {
+				CogFeedLog::debug("Feed: dropped inventory toast \"{}\"", plain);
 				return true;
 			}
 			if (CogHudSuppress::IsKeySuppressed("cog.notifications")) {

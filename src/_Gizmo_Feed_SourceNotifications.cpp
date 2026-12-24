@@ -2,6 +2,7 @@
 #include "_Gizmo_Feed_SourceNotifications.h"
 #include "_Gizmo_Feed_UtilityIconRegistry.h"
 #include "_Gizmo_Feed_Sources.h"
+#include "_Core_Registry.h"
 
 #include <filesystem>
 #include <mutex>
@@ -32,4 +33,9 @@ std::string CogFeed::ResolveNotificationIcon(std::string_view displayText)
 	}
 	std::lock_guard lock(g_mutex);
 	return CogFeed::IconRegistry::Resolve(g_store, c);
+}
+
+bool CogFeed::SuppressesInventoryToasts()
+{
+	return CogRegistry::Get().NotificationsSuppressInventory();
 }

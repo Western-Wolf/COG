@@ -239,12 +239,13 @@ namespace
 					} else if (kind == RE::HUD_MESSAGE_TYPE::kNotification) {
 						if (text && text[0]) {
 							const std::string plain = CogFeed::StripHudMarkupForMatch(text);
-							// Inventory-style toasts are still kNotification → MessagesBlock; starve when
-							// Feed Inventory is on (or Notifications + suppressInventory). cog.inventory
-							// is a reserved alias and does not gate this.
-							if (CogFeed::IsInventoryToast(plain) &&
-								CogRegistry::Get().ShouldSuppressInventoryNotifications()) {
-								return RE::UI_MESSAGE_RESULTS::kIgnore;
+							// Notifications source decides whether inventory-style toasts are dropped.
+							if (CogFeed::SuppressesInventoryToasts()) {
+								if (CogFeed::IsInventoryToast(plain)) {
+									CogFeedLog::debug("Feed: dropped inventory toast \"{}\"", plain);
+									return RE::UI_MESSAGE_RESULTS::kIgnore;
+								}
+								CogFeedLog::debug("Feed: kept HUD message \"{}\"", plain);
 							}
 							if (CogHudSuppress::IsKeySuppressed("cog.notifications")) {
 								if (CogRegistry::Get().HasVisibleFeedShowingNotifications()) {

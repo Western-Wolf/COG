@@ -754,15 +754,12 @@ bool CogRegistry::HasVisibleFeedShowingSource(std::string_view sourceId) const
 
 
 
-bool CogRegistry::ShouldSuppressInventoryNotifications() const
+bool CogRegistry::NotificationsSuppressInventory() const
 {
 	std::lock_guard lock(_mutex);
 	for (const auto& g : _gizmos) {
 		if (!GizmoIsPlayActive(g) || NormalizeGizmoType(g.typeId) != "cog-feed") {
 			continue;
-		}
-		if (CogFeedSources::SourceEnabled(g, CogFeedSources::kIdInventory)) {
-			return true;
 		}
 		if (CogFeedSources::SourceEnabled(g, CogFeedSources::kIdNotifications) &&
 			CogFeedSources::SourceFieldBool(g, CogFeedSources::kIdNotifications, "suppressInventory", true)) {

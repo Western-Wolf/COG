@@ -15,11 +15,6 @@ namespace CogFeed
 		std::string icon = "Treasure/bag.svg");
 	void LoadInventoryIconRules();
 
-	bool TryParseInventoryToast(
-		std::string_view text,
-		std::string& outName,
-		std::int32_t& outCount,
-		bool& outAdded);
-
+	/** True when the HUD text announces an item that just moved, or the batch item message. */
 	[[nodiscard]] bool IsInventoryToast(std::string_view text);
 }

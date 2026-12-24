@@ -3062,7 +3062,7 @@ const FEED_SECTION_HIDE_NOTES = {
 	default: ["cog-feed-section-hides", "When enabled, this section hides {targets}."],
 	inventory: [
 		"cog-feed-inventory-hide-note",
-		"When enabled, this section tracks inventory changes, soft-hides cog.inventory (TrueHUD Recent Loot), and diverts inventory-style notifications from cog.notifications."
+		"When enabled, this section tracks inventory changes and soft-hides cog.inventory (TrueHUD Recent Loot)."
 	],
 	locationBoth: [
 		"cog-feed-location-hide-note-both",

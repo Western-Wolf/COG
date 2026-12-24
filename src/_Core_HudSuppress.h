@@ -33,7 +33,7 @@ struct CogHudSuppressRow
 // cog.inventory soft-hides TrueHUD Recent Loot (soft dependency). Feed Skills and location
 // discovery do not soft-hide QuestUpdateBaseInstance (cog.questUpdates) — they divert their
 // message kinds from that shared clip so quest-update banners stay visible.
-// Inventory-style notification toast starve is Feed-owned (ShouldSuppressInventoryNotifications).
+// Inventory-style notification toast starve belongs to the Notifications source.
 // cog.activeEffects is a policy alias; soft-hide materializes it to WidgetContainer.* clip
 // keys (SkyUI guests), applies on Sync / post-load resolve, skips guest reassert on remount.
 //

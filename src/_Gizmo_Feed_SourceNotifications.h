@@ -12,4 +12,10 @@ namespace CogFeed
 	 * Callers must only invoke when the notification icon is empty (API icon wins).
 	 */
 	[[nodiscard]] std::string ResolveNotificationIcon(std::string_view displayText);
+
+	/**
+	 * Notifications source owns inventory-toast suppression (suppressInventory).
+	 * True only while a play-visible Feed has Notifications enabled and that setting on.
+	 */
+	[[nodiscard]] bool SuppressesInventoryToasts();
 }

@@ -104,8 +104,8 @@
     "fr-CA": "Inventaire"
   },
   "cog-feed-inventory-hide-note": {
-    "en-CA": "When enabled, this section tracks inventory changes, soft-hides cog.inventory (TrueHUD Recent Loot), and diverts inventory-style notifications from cog.notifications.",
-    "fr-CA": "Lorsque cette section est activée, elle suit les changements d'inventaire, masque en douceur cog.inventory (TrueHUD Recent Loot) et détourne de cog.notifications les notifications de type inventaire."
+    "en-CA": "When enabled, this section tracks inventory changes and soft-hides cog.inventory (TrueHUD Recent Loot).",
+    "fr-CA": "Lorsque cette section est activée, elle suit les changements d'inventaire et masque en douceur cog.inventory (TrueHUD Recent Loot)."
   },
   "cog-feed-level-progress": {
     "en-CA": "Level Progress",
@@ -224,8 +224,8 @@
     "fr-CA": "Volé"
   },
   "cog-feed-suppress-inventory": {
-    "en-CA": "Suppress inventory",
-    "fr-CA": "Masquer l'inventaire"
+    "en-CA": "Suppress vanilla inventory notifications",
+    "fr-CA": "Masquer les notifications d'inventaire vanilla"
   },
   "cog-feed-suppress-inventory-tip": {
     "en-CA": "When on, inventory-style notification toasts are suppressed (not shown on the vanilla HUD or in this Notifications feed) while Notifications are active. Many activators and containers fire those even when you are not looting — leave this on unless you want them on the vanilla HUD. The Inventory section tracks real item changes separately.",

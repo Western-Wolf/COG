@@ -6,6 +6,7 @@
 #include "_Gizmo_Feed_API.h"
 #include "_Gizmo_Feed_Log.h"
 #include "_Gizmo_Feed_Sources.h"
+#include "_Gizmo_Feed_SourceNotifications.h"
 #include "_Core_Registry.h"
 #include "_UI_CogUi.h"
 
@@ -315,26 +316,61 @@ namespace
 		return std::string{ trimmed };
 	}
 
-	bool EndsWithPhrase(std::string_view text, std::optional<const char*> phraseOpt)
+	// A vanilla item toast is "<title> [(count)] <localized word>". Matching the title of an
+	// item that just moved works in every language and leaves spell toasts alone.
+	constexpr auto kToastTitleWindow = std::chrono::seconds(3);
+	constexpr std::size_t kMaxRecentTitles = 256;
+
+	struct RecentTitle
 	{
-		if (!phraseOpt || !*phraseOpt || !(*phraseOpt)[0]) {
-			return false;
+		std::string title;
+		std::chrono::steady_clock::time_point at{};
+	};
+
+	std::mutex g_titleMutex;
+	std::deque<RecentTitle> g_recentTitles;
+
+	void PruneRecentTitlesLocked(std::chrono::steady_clock::time_point now)
+	{
+		while (!g_recentTitles.empty() &&
+			(g_recentTitles.size() > kMaxRecentTitles || now - g_recentTitles.front().at > kToastTitleWindow)) {
+			g_recentTitles.pop_front();
 		}
-		auto phrase = TrimView(std::string_view(*phraseOpt));
-		if (phrase.empty() || phrase.size() > text.size()) {
-			return false;
-		}
-		const auto suffix = text.substr(text.size() - phrase.size());
-		for (std::size_t i = 0; i < phrase.size(); ++i) {
-			const auto a = static_cast<unsigned char>(suffix[i]);
-			const auto b = static_cast<unsigned char>(phrase[i]);
-			if (std::tolower(a) != std::tolower(b)) {
-				return false;
-			}
-		}
-		return true;
 	}
 
+	void RememberItemTitle(const std::string& rawName)
+	{
+		auto title = CogFeed::StripHudMarkupForMatch(rawName);
+		if (title.empty()) {
+			return;
+		}
+		CogFeedLog::debug("InventoryFeed: watching for toast \"{}\"", title);
+		const auto now = std::chrono::steady_clock::now();
+		std::lock_guard lock(g_titleMutex);
+		g_recentTitles.push_back({ std::move(title), now });
+		PruneRecentTitlesLocked(now);
+	}
+
+	// Title at the start of the toast, not running on into a longer ASCII word.
+	// Non-ASCII may follow directly (CJK puts no space after the name).
+	bool StartsWithRecentTitle(std::string_view text)
+	{
+		std::lock_guard lock(g_titleMutex);
+		PruneRecentTitlesLocked(std::chrono::steady_clock::now());
+		for (const auto& recent : g_recentTitles) {
+			if (!text.starts_with(recent.title)) {
+				continue;
+			}
+			if (text.size() == recent.title.size()) {
+				return true;
+			}
+			const auto next = static_cast<unsigned char>(text[recent.title.size()]);
+			if (next >= 0x80 || !std::isalnum(next)) {
+				return true;
+			}
+		}
+		return false;
+	}
 	std::string LowerTrimmed(std::string_view text)
 	{
 		text = TrimView(text);
@@ -622,6 +658,7 @@ namespace
 	struct InventoryToastBuildCtx
 	{
 		RE::TESObjectREFR* nameContainer = nullptr;
+		RE::TESObjectREFR* destination = nullptr;
 		RE::TESBoundObject* bound = nullptr;
 		RE::TESForm* form = nullptr;
 		RE::PlayerCharacter* player = nullptr;
@@ -629,6 +666,7 @@ namespace
 		bool added = false;
 
 		std::string name;
+		std::string movedName;
 		std::string icon;
 		bool stolen = false;
 		bool skipUnnamed = false;
@@ -650,6 +688,16 @@ namespace
 				ctx->name.clear();
 				ctx->skipUnnamed = true;
 				return;
+			}
+
+			if (ctx->destination) {
+				ctx->stage = "ResolveMovedDisplayName";
+				ctx->movedName = ResolveBoundDisplayName(
+					ctx->destination,
+					ctx->bound,
+					ctx->form,
+					ctx->event->uniqueID,
+					ctx->event->reference);
 			}
 
 			ctx->stage = "PlayerAddedItemIsStolen";
@@ -696,8 +744,9 @@ namespace
 			const RE::TESContainerChangedEvent* a_event,
 			RE::BSTEventSource<RE::TESContainerChangedEvent>*) override
 		{
-			if (!a_event || !CogFeed::HasActiveInventory() || CogRegistry::Get().IsLoading() ||
-				LoadingOrTitleOpen()) {
+			const bool feedShows = CogFeed::HasActiveInventory();
+			if (!a_event || (!feedShows && !CogFeed::SuppressesInventoryToasts()) ||
+				CogRegistry::Get().IsLoading() || LoadingOrTitleOpen()) {
 				return RE::BSEventNotifyControl::kContinue;
 			}
 
@@ -779,6 +828,11 @@ namespace
 			// mid-mutation AV logs a clear C4 breadcrumb to COG.log instead of a silent CTD.
 			InventoryToastBuildCtx build;
 			build.nameContainer = nameContainer;
+			if (!added) {
+				if (auto* newCont = RE::TESForm::LookupByID(a_event->newContainer)) {
+					build.destination = newCont->As<RE::TESObjectREFR>();
+				}
+			}
 			build.bound = bound;
 			build.form = form;
 			build.player = player;
@@ -814,6 +868,13 @@ namespace
 				count,
 				a_event->oldContainer,
 				a_event->newContainer);
+
+			RememberItemTitle(build.name);
+			RememberItemTitle(build.movedName);
+			RememberItemTitle(BoundBaseName(bound, form));
+			if (!feedShows) {
+				return RE::BSEventNotifyControl::kContinue;
+			}
 
 			CogFeed::EnqueueInventory(
 				build.name,
@@ -861,78 +922,11 @@ void CogFeed::LoadInventoryIconRules()
 	IconRegistry::LoadDir(InventoryIconRulesDir(), g_iconStore, "InventoryIcons", IconRegistry::InventoryKinds());
 }
 
-bool CogFeed::TryParseInventoryToast(
-	std::string_view text,
-	std::string& outName,
-	std::int32_t& outCount,
-	bool& outAdded)
-{
-	using namespace RE::literals;
-	text = TrimView(text);
-	if (text.empty()) {
-		return false;
-	}
-
-	bool added = false;
-	std::string_view phrase;
-	if (EndsWithPhrase(text, "sAddItemtoInventory"_gs)) {
-		added = true;
-		phrase = TrimView(std::string_view(*"sAddItemtoInventory"_gs));
-	} else if (EndsWithPhrase(text, "sRemoveItemfromInventory"_gs)) {
-		added = false;
-		phrase = TrimView(std::string_view(*"sRemoveItemfromInventory"_gs));
-	} else {
-		return false;
-	}
-
-	auto body = TrimView(text.substr(0, text.size() - phrase.size()));
-	if (body.empty()) {
-		return false;
-	}
-
-	std::int32_t count = 1;
-	if (body.back() == ')') {
-		const auto open = body.rfind('(');
-		if (open != std::string_view::npos && open + 1 < body.size()) {
-			auto num = TrimView(body.substr(open + 1, body.size() - open - 2));
-			bool digits = !num.empty();
-			for (char c : num) {
-				if (c < '0' || c > '9') {
-					digits = false;
-					break;
-				}
-			}
-			if (digits) {
-				count = static_cast<std::int32_t>(std::strtol(std::string(num).c_str(), nullptr, 10));
-				if (count < 1) {
-					count = 1;
-				}
-				body = TrimView(body.substr(0, open));
-			}
-		}
-	}
-
-	if (body.empty()) {
-		return false;
-	}
-
-	outName = std::string(body);
-	outCount = count;
-	outAdded = added;
-	return true;
-}
-
 bool CogFeed::IsInventoryToast(std::string_view text)
 {
-	std::string name;
-	std::int32_t count = 1;
-	bool added = true;
-	if (TryParseInventoryToast(text, name, count, added)) {
-		return true;
-	}
-	return IsGenericInventoryBatchToast(text);
+	// The batch message names no item, so it is matched on its own wording.
+	return IsGenericInventoryBatchToast(text) || StartsWithRecentTitle(text);
 }
-
 void CogFeed::EnqueueInventory(
 	std::string name,
 	std::int32_t count,
